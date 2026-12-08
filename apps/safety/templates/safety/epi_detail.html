@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ epi }} · EPIs{% endblock %}
+
+{% block content %}
+<div class="level mb-5">
+    <div class="level-left">
+        <div>
+            <h1 class="title is-3 mb-1">{{ epi.material.name }}</h1>
+            <p class="subtitle is-6 has-text-grey">
+                CA {{ epi.ca_number }} · {{ epi.epi_type.name }}
+                {% if epi.is_ca_expired %}<span class="tag is-danger is-light ml-2">CA Vencido</span>{% endif %}
+            </p>
+        </div>
+    </div>
+    <div class="level-right">
+        <div class="buttons">
+            <a href="{% url 'safety:epi_list' %}" class="button is-light">Voltar</a>
+            {% if perms.core.access_materiais_page %}
+                <a href="{% url 'materials:detail' epi.material.pk %}" class="button is-light">Ver material no estoque</a>
+            {% endif %}
+            {% if perms.safety.change_epiprofile %}
+                <a href="{% url 'safety:epi_by_material' epi.material.pk %}" class="button is-link is-light">Editar</a>
+            {% endif %}
+            {% if perms.safety.delete_epiprofile %}
+                <a href="{% url 'safety:epi_delete' epi.pk %}" class="button is-danger is-light">Excluir</a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="box">
+    <h2 class="title is-5 mb-4">Dados NR-6 do EPI</h2>
+    <div class="columns is-multiline">
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Número do CA</p>
+            <p class="has-text-weight-semibold">CA {{ epi.ca_number }}</p>
+        </div>
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Validade do CA</p>
+            <p class="{% if epi.is_ca_expired %}has-text-danger has-text-weight-semibold{% endif %}">
+                {% if epi.ca_expiration_date %}{{ epi.ca_expiration_date|date:"d/m/Y" }}{% else %}—{% endif %}
+            </p>
+        </div>
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Tipo de EPI</p>
+            <p><span class="tag is-info is-light">{{ epi.epi_type.name }}</span></p>
+        </div>
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Fabricante / Marca</p>
+            <p>{{ epi.manufacturer|default:"—" }}</p>
+        </div>
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Tamanho</p>
+            <p>{{ epi.size|default:"—" }}</p>
+        </div>
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Risco Protegido</p>
+            <p>{{ epi.risk_type|default:"—" }}</p>
+        </div>
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Vida Útil Estimada</p>
+            <p>{% if epi.shelf_life_days %}{{ epi.shelf_life_days }} dias{% else %}—{% endif %}</p>
+        </div>
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Reutilizável</p>
+            <p>{% if epi.is_reusable %}Sim{% else %}Não (Descartável){% endif %}</p>
+        </div>
+        {% if epi.usage_instructions %}
+            <div class="column is-12">
+                <p class="heading has-text-grey">Instruções de Uso e Higienização</p>
+                <p>{{ epi.usage_instructions|linebreaksbr }}</p>
+            </div>
+        {% endif %}
+    </div>
+    <hr>
+    <p class="is-size-7 has-text-grey">
+        Atualizado em {{ epi.updated_at|date:"d/m/Y \à\s H:i" }}{% if epi.updated_by %} por {{ epi.updated_by.username }}{% endif %}.
+    </p>
+</div>
+{% endblock %}

@@ -1,0 +1,192 @@
+{% extends 'base.html' %}
+{% load pagination_tags %}
+
+{% block title %}Empréstimos · SalusERP{% endblock %}
+
+{% block content %}
+<div class="level mb-5">
+    <div class="level-left">
+        <div>
+            <h1 class="title is-3 mb-1">Empréstimos de Materiais</h1>
+            <p class="subtitle is-6 has-text-grey">
+                Acompanhe empréstimos em aberto, prazos de devolução e registre retornos parciais ou totais.
+            </p>
+        </div>
+    </div>
+    {% if perms.core.access_saida_materiais_page and perms.inventory.add_stockmovement %}
+        <div class="level-right">
+            <a href="{% url 'inventory:exit' %}?exit_type=LOAN" class="button is-link">
+                + Novo empréstimo
+            </a>
+        </div>
+    {% endif %}
+</div>
+
+<div class="columns is-multiline mb-5">
+    <div class="column is-12-mobile is-4-tablet">
+        <a href="{% url 'inventory:loan_list' %}?loan_status=OPEN" class="box is-block">
+            <p class="heading has-text-grey">Em Aberto</p>
+            <p class="title is-3 has-text-link mb-0">{{ open_count }}</p>
+            <p class="is-size-7 has-text-grey mt-1">Pendentes e parcialmente devolvidos</p>
+        </a>
+    </div>
+    <div class="column is-12-mobile is-4-tablet">
+        <a href="{% url 'inventory:loan_list' %}?loan_status=OVERDUE" class="box is-block">
+            <p class="heading has-text-grey">Em Atraso</p>
+            <p class="title is-3 {% if overdue_count > 0 %}has-text-danger{% else %}has-text-grey{% endif %} mb-0">{{ overdue_count }}</p>
+            <p class="is-size-7 has-text-grey mt-1">Data prevista de devolução vencida</p>
+        </a>
+    </div>
+    <div class="column is-12-mobile is-4-tablet">
+        <a href="{% url 'inventory:loan_list' %}?loan_status=RETURNED" class="box is-block">
+            <p class="heading has-text-grey">Devolvidos</p>
+            <p class="title is-3 has-text-success mb-0">{{ returned_count }}</p>
+            <p class="is-size-7 has-text-grey mt-1">Totalmente retornados ao estoque</p>
+        </a>
+    </div>
+</div>
+
+<div class="box mb-5">
+    <form method="get" class="columns is-multiline is-vcentered is-variable is-2">
+        <div class="column is-12-tablet is-4-desktop">
+            <div class="control">
+                <input
+                    class="input"
+                    type="text"
+                    name="q"
+                    value="{{ search_query }}"
+                    placeholder="Colaborador, empresa, material, documento..."
+                >
+            </div>
+        </div>
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="control">
+                <div class="select is-fullwidth">
+                    <select name="loan_status" aria-label="Filtrar por situação">
+                        <option value="OPEN" {% if loan_status_filter == 'OPEN' %}selected{% endif %}>Em aberto (Pendentes + Parciais)</option>
+                        <option value="OVERDUE" {% if loan_status_filter == 'OVERDUE' %}selected{% endif %}>Somente em atraso</option>
+                        <option value="PARTIAL" {% if loan_status_filter == 'PARTIAL' %}selected{% endif %}>Parcialmente devolvidos</option>
+                        <option value="RETURNED" {% if loan_status_filter == 'RETURNED' %}selected{% endif %}>Devolvidos</option>
+                        <option value="ALL" {% if loan_status_filter == 'ALL' %}selected{% endif %}>Todos os empréstimos</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="control">
+                <div class="select is-fullwidth">
+                    <select name="warehouse" aria-label="Filtrar por almoxarifado">
+                        <option value="" {% if not warehouse_filter %}selected{% endif %}>Todos os almoxarifados</option>
+                        {% for w in warehouses %}
+                            <option value="{{ w.pk }}" {% if warehouse_filter == w.pk|stringformat:"s" %}selected{% endif %}>{{ w.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="column is-12-tablet is-2-desktop">
+            <button type="submit" class="button is-link is-light is-fullwidth">Filtrar</button>
+        </div>
+        {% if search_query or warehouse_filter or loan_status_filter != 'OPEN' %}
+            <div class="column is-12 pt-0">
+                <a href="{% url 'inventory:loan_list' %}" class="is-size-7 has-text-grey">Voltar para visão padrão (Em aberto)</a>
+            </div>
+        {% endif %}
+    </form>
+</div>
+
+<div class="box">
+    {% if loans %}
+        <div class="table-container">
+            <table class="table is-fullwidth is-hoverable">
+                <thead>
+                    <tr>
+                        {% sort_th 'date' '# / Data Saída' %}
+                        {% sort_th 'destination' 'Destinatário' %}
+                        <th>Materiais</th>
+                        {% sort_th 'expected_return' 'Previsão de Devolução' %}
+                        {% sort_th 'status' 'Situação' %}
+                        <th class="has-text-right">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for loan in loans %}
+                        <tr>
+                            <td class="is-vcentered is-size-7">
+                                <p class="has-text-weight-semibold has-text-dark">
+                                    #{{ loan.pk }}{% if loan.document_number %} · {{ loan.document_number }}{% endif %}
+                                </p>
+                                <p class="has-text-grey">{{ loan.created_at|date:"d/m/Y H:i" }}</p>
+                                <p class="has-text-grey-light">{{ loan.source_warehouse.name }}</p>
+                            </td>
+                            <td class="is-vcentered is-size-7">
+                                {% if loan.collaborator %}
+                                    <p><span class="has-text-grey">Colaborador:</span> <strong>{{ loan.collaborator.get_full_name|default:loan.collaborator.username }}</strong></p>
+                                {% endif %}
+                                {% if loan.supplier %}
+                                    <p><span class="has-text-grey">Empresa:</span> <strong>{{ loan.supplier.name }}</strong></p>
+                                {% endif %}
+                            </td>
+                            <td class="is-vcentered is-size-7">
+                                {% for item in loan.items.all|slice:":3" %}
+                                    <p>{{ item.material.name }} <span class="has-text-grey">({{ item.quantity|floatformat:"-3" }} {{ item.material.unit }})</span></p>
+                                {% endfor %}
+                                {% if loan.items.all|length > 3 %}
+                                    <p class="has-text-grey-light">+{{ loan.items.all|length|add:"-3" }} item(ns)</p>
+                                {% endif %}
+                            </td>
+                            <td class="is-vcentered is-size-7">
+                                {% if loan.expected_return_date %}
+                                    <p class="{% if loan.is_loan_overdue %}has-text-danger has-text-weight-bold{% else %}has-text-weight-medium{% endif %}">
+                                        {{ loan.expected_return_date|date:"d/m/Y" }}
+                                    </p>
+                                    {% if loan.is_loan_overdue %}
+                                        <span class="tag is-danger is-light is-small mt-1">Atrasado</span>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="has-text-grey-light">Sem data prevista</span>
+                                {% endif %}
+                            </td>
+                            <td class="is-vcentered">
+                                {% if loan.return_status == 'RETURNED' %}
+                                    <span class="tag is-success is-light">Devolvido</span>
+                                {% elif loan.return_status == 'PARTIAL' %}
+                                    <span class="tag is-info is-light">Parcialmente Devolvido</span>
+                                {% else %}
+                                    <span class="tag is-warning is-light">Pendente</span>
+                                {% endif %}
+                            </td>
+                            <td class="has-text-right is-vcentered">
+                                <div class="buttons is-right are-small">
+                                    {% if loan.return_status != 'RETURNED' and perms.inventory.add_stockmovement %}
+                                        <a href="{% url 'inventory:exit_return' loan.pk %}" class="button is-info is-light">
+                                            Devolver
+                                        </a>
+                                    {% endif %}
+                                    {% if perms.core.access_movimentacoes_page %}
+                                        <a href="{% url 'inventory:movement_detail' loan.pk %}" class="button is-light">
+                                            Detalhes
+                                        </a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include 'partials/pagination.html' %}
+    {% else %}
+        <div class="has-text-centered py-6">
+            <p class="title is-5 has-text-grey mb-2">Nenhum empréstimo encontrado</p>
+            <p class="is-size-6 has-text-grey-light">
+                {% if loan_status_filter == 'OPEN' %}
+                    Não há empréstimos pendentes de devolução no momento.
+                {% else %}
+                    Tente ajustar os filtros aplicados.
+                {% endif %}
+            </p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

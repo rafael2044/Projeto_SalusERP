@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ medication.name }} · Medicamentos{% endblock %}
+
+{% block content %}
+<div class="level mb-5">
+    <div class="level-left">
+        <div>
+            <h1 class="title is-3 mb-1">{{ medication.name }}</h1>
+            <p class="subtitle is-6 has-text-grey">
+                {{ medication.pharmacological_group.name }} · {{ medication.pharmaceutical_form.name }}
+                {% if medication.concentration %} · {{ medication.concentration }}{% endif %}
+            </p>
+        </div>
+    </div>
+    <div class="level-right">
+        <div class="buttons">
+            <a href="{% url 'pharmacy:medication_list' %}" class="button is-light">Voltar</a>
+            {% if perms.core.access_materiais_page %}
+                <a href="{% url 'materials:detail' medication.material.pk %}" class="button is-light">
+                    Ver material no estoque
+                </a>
+            {% endif %}
+            {% if perms.pharmacy.change_medication %}
+                <a href="{% url 'pharmacy:medication_by_material' medication.material.pk %}" class="button is-link is-light">
+                    Editar
+                </a>
+            {% endif %}
+            {% if perms.pharmacy.delete_medication %}
+                <a href="{% url 'pharmacy:medication_delete' medication.pk %}" class="button is-danger is-light">
+                    Excluir
+                </a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="box mb-5">
+    <h2 class="title is-5 mb-4">Dados Farmacológicos</h2>
+    <div class="columns is-multiline">
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Material Vinculado</p>
+            <p class="has-text-weight-medium">
+                {% if perms.core.access_materiais_page %}
+                    <a href="{% url 'materials:detail' medication.material.pk %}">{{ medication.material }}</a>
+                {% else %}
+                    {{ medication.material }}
+                {% endif %}
+                <span class="is-size-7 has-text-grey">({{ medication.material.unit }})</span>
+            </p>
+        </div>
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Fabricante</p>
+            <p>{{ medication.manufacturer|default:"—" }}</p>
+        </div>
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Grupo Farmacológico</p>
+            <p><span class="tag is-info is-light">{{ medication.pharmacological_group.name }}</span></p>
+        </div>
+
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Forma Farmacêutica</p>
+            <p class="has-text-weight-medium">{{ medication.pharmaceutical_form.name }}</p>
+        </div>
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Apresentação</p>
+            <p>{{ medication.presentation|default:"—" }}</p>
+        </div>
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Tipo de Apresentação</p>
+            <p>{{ medication.presentation_type|default:"—" }}</p>
+        </div>
+
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Concentração</p>
+            <p>{{ medication.concentration|default:"—" }}</p>
+        </div>
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Potência</p>
+            <p>{{ medication.potency|default:"—" }}</p>
+        </div>
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Composição</p>
+            <p>{{ medication.composition|default:"—" }}</p>
+        </div>
+
+        {% if medication.description %}
+            <div class="column is-12">
+                <p class="heading has-text-grey">Descrição</p>
+                <p>{{ medication.description|linebreaksbr }}</p>
+            </div>
+        {% endif %}
+
+        {% if medication.storage_conditions %}
+            <div class="column is-12">
+                <p class="heading has-text-grey">Condições de Armazenamento</p>
+                <div class="notification is-info is-light is-size-6 mb-0">
+                    {{ medication.storage_conditions|linebreaksbr }}
+                </div>
+            </div>
+        {% endif %}
+    </div>
+
+    <hr>
+    <p class="is-size-7 has-text-grey">
+        Atualizado em {{ medication.updated_at|date:"d/m/Y \à\s H:i" }}
+        {% if medication.updated_by %} por {{ medication.updated_by.username }}{% endif %}.
+    </p>
+</div>
+{% endblock %}

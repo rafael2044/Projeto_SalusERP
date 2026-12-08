@@ -1,0 +1,54 @@
+{% if perms.suppliers.add_supplier %}
+<div class="modal js-quick-create-modal" id="qm-supplier" data-quick-create-url="{% url 'suppliers:quick_create' %}">
+    <div class="modal-background"></div>
+    <div class="modal-card">
+        <header class="modal-card-head py-4">
+            <p class="modal-card-title is-size-5">Cadastro Rápido de Fornecedor / Parceiro</p>
+            <button type="button" class="delete js-qm-close" aria-label="Fechar"></button>
+        </header>
+        <section class="modal-card-body">
+            <div class="notification is-danger is-light is-size-7 is-hidden js-qm-error"></div>
+            <div class="columns is-multiline">
+                <div class="column is-12">
+                    <div class="field">
+                        <label class="label is-small">Nome / Razão Social <span class="has-text-danger">*</span></label>
+                        <div class="control">
+                            <input type="text" class="input" data-qm-field="name" required placeholder="Ex.: Distribuidora Central Ltda">
+                        </div>
+                    </div>
+                </div>
+                <div class="column is-12-mobile is-6-tablet">
+                    <div class="field">
+                        <label class="label is-small">CNPJ / CPF</label>
+                        <div class="control">
+                            <input type="text" class="input" data-qm-field="document" placeholder="Opcional">
+                        </div>
+                    </div>
+                </div>
+                <div class="column is-12-mobile is-6-tablet">
+                    <div class="field">
+                        <label class="label is-small">Telefone</label>
+                        <div class="control">
+                            <input type="text" class="input" data-qm-field="phone" placeholder="(11) 99999-9999">
+                        </div>
+                    </div>
+                </div>
+                <div class="column is-12">
+                    <div class="field">
+                        <label class="label is-small">E-mail</label>
+                        <div class="control">
+                            <input type="email" class="input" data-qm-field="email" placeholder="contato@fornecedor.com.br">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <footer class="modal-card-foot py-3 is-justify-content-flex-end">
+            <div class="buttons">
+                <button type="button" class="button is-light js-qm-close">Cancelar</button>
+                <button type="button" class="button is-link js-qm-save">Cadastrar fornecedor</button>
+            </div>
+        </footer>
+    </div>
+</div>
+{% endif %}

@@ -1,0 +1,28 @@
+{% if inventory_lock and inventory_lock.has_active %}
+    <div class="notification {% if inventory_lock.has_general %}is-danger{% else %}is-warning{% endif %} is-light mb-4 py-3 px-4">
+        <p class="has-text-weight-semibold is-size-6 mb-1">
+            {% if inventory_lock.has_general %}
+                Inventário Geral em andamento (#{{ inventory_lock.general_inventory.pk }})
+            {% else %}
+                Processo de Inventário em andamento
+            {% endif %}
+        </p>
+        <ul class="is-size-7" style="list-style: disc; margin-left: 1.25rem;">
+            {% for inv in inventory_lock.active_inventories %}
+                <li>
+                    <strong>Inventário #{{ inv.pk }}</strong> — {{ inv.scope_summary }}:
+                    {% if inv.scope == 'GENERAL' %}
+                        todos os almoxarifados e materiais estão bloqueados para movimentações e pedidos até a finalização.
+                    {% elif inv.scope == 'WAREHOUSE' %}
+                        o almoxarifado <strong>{{ inv.warehouse.name }}</strong> e todos os materiais vinculados a ele estão bloqueados para movimentações e pedidos.
+                    {% elif inv.scope == 'CATEGORY' %}
+                        todos os materiais da categoria <strong>{{ inv.category.name }}</strong> estão bloqueados em todos os almoxarifados.
+                    {% endif %}
+                    {% if perms.core.access_inventario_page %}
+                        <a href="{% url 'inventory:inventory_detail' inv.pk %}" class="has-text-weight-semibold ml-1">Ver inventário</a>
+                    {% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    </div>
+{% endif %}

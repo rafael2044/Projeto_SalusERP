@@ -1,0 +1,116 @@
+{% extends 'base.html' %}
+
+{% block title %}
+    {% if object %}Editar Grupo{% else %}Novo Grupo{% endif %} · SalusERP
+{% endblock %}
+
+{% block content %}
+<div class="columns is-centered">
+    <div class="column is-12-tablet is-10-desktop">
+        <div class="level mb-5">
+            <div class="level-left">
+                <div>
+                    <h1 class="title is-3 mb-1">
+                        {% if object %}Editar grupo{% else %}Novo grupo de acesso{% endif %}
+                    </h1>
+                    <p class="subtitle is-6 has-text-grey">
+                        Defina quais páginas este grupo pode acessar e quais ações CRUD pode executar.
+                    </p>
+                </div>
+            </div>
+            <div class="level-right">
+                <a href="{% url 'accounts:group_list' %}" class="button is-light">
+                    Voltar
+                </a>
+            </div>
+        </div>
+
+        <form method="post" novalidate>
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+                <div class="notification is-danger is-light is-size-7 mb-4">
+                    {% for error in form.non_field_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <div class="box p-5 mb-5">
+                <div class="field">
+                    <label class="label is-small" for="{{ form.name.id_for_label }}">
+                        {{ form.name.label }} <span class="has-text-danger">*</span>
+                    </label>
+                    <div class="control">
+                        {{ form.name }}
+                    </div>
+                    {% for error in form.name.errors %}
+                        <p class="help is-danger">{{ error }}</p>
+                    {% endfor %}
+                </div>
+            </div>
+
+            {% for section in permission_sections %}
+                <div class="box p-5 mb-4 perm-section"
+                     {% if section.is_page_section %}style="border-left: 4px solid #485fc7;"{% endif %}>
+                    <div class="level is-mobile mb-3">
+                        <div class="level-left">
+                            <div>
+                                <h2 class="title is-5 mb-1">{{ section.title }}</h2>
+                                <p class="is-size-7 has-text-grey">{{ section.subtitle }}</p>
+                            </div>
+                        </div>
+                        <div class="level-right">
+                            <button type="button" class="button is-small is-light toggle-section-btn">
+                                Marcar / Desmarcar todos
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="columns is-multiline is-variable is-2">
+                        {% for perm in section.items %}
+                            <div class="column is-12-mobile is-6-tablet is-4-desktop">
+                                <label class="checkbox is-size-7 is-flex is-align-items-center" style="gap: 0.45rem;">
+                                    <input
+                                        type="checkbox"
+                                        name="permissions"
+                                        value="{{ perm.id }}"
+                                        {% if perm.checked %}checked{% endif %}
+                                    >
+                                    <span>{{ perm.label }}</span>
+                                </label>
+                            </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            {% endfor %}
+
+            <div class="box p-4">
+                <div class="buttons is-right">
+                    <a href="{% url 'accounts:group_list' %}" class="button is-light">Cancelar</a>
+                    <button type="submit" class="button is-link">
+                        {% if object %}Salvar alterações{% else %}Criar grupo{% endif %}
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        document.querySelectorAll('.toggle-section-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const section = btn.closest('.perm-section');
+                const checkboxes = section.querySelectorAll('input[type="checkbox"]');
+                const allChecked = Array.from(checkboxes).every((cb) => cb.checked);
+                checkboxes.forEach((cb) => {
+                    cb.checked = !allChecked;
+                });
+            });
+        });
+    });
+</script>
+{% endblock %}

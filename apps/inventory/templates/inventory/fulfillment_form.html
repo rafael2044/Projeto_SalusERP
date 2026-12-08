@@ -1,0 +1,275 @@
+{% extends 'base.html' %}
+
+{% block title %}Atender Pedido #{{ material_request.pk }} · SalusERP{% endblock %}
+
+{% block content %}
+<div class="columns is-centered">
+    <div class="column is-12-tablet is-11-desktop">
+        <div class="level mb-5">
+            <div class="level-left">
+                <div>
+                    <h1 class="title is-3 mb-1">
+                        Atender Pedido #{{ material_request.pk }}
+                        {% if material_request.is_transfer_request %}
+                            <span class="tag is-link is-light is-medium ml-2">Entre Almoxarifados</span>
+                        {% endif %}
+                    </h1>
+                    <p class="subtitle is-6 has-text-grey">
+                        {% if material_request.is_transfer_request %}
+                            Origem: <strong>{{ material_request.warehouse.name }}</strong> →
+                            Destino: <strong>{{ material_request.destination_warehouse.name }}</strong> ·
+                            Solicitante: {{ material_request.requested_by.username }}
+                        {% else %}
+                            Setor: <strong>{{ material_request.cost_center.name }}</strong> ·
+                            Almoxarifado: <strong>{{ material_request.warehouse.name }}</strong> ·
+                            Solicitante: {{ material_request.requested_by.username }}
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+            <div class="level-right">
+                <a href="{% url 'inventory:fulfillment_list' %}" class="button is-light">Voltar</a>
+            </div>
+        </div>
+
+        {% include 'inventory/_inventory_lock_banner.html' %}
+
+        {% if material_request.is_transfer_request %}
+            <div class="notification is-link is-light mb-5 is-size-7">
+                <strong>Pedido entre Almoxarifados:</strong> ao confirmar este atendimento, será gerada automaticamente uma
+                <strong>Transferência de Estoque</strong> de <strong>{{ material_request.warehouse.name }}</strong> para
+                <strong>{{ material_request.destination_warehouse.name }}</strong>, atualizando o saldo de ambos os almoxarifados.
+            </div>
+        {% endif %}
+
+        {% if material_request.notes %}
+            <div class="notification is-light mb-5 is-size-7">
+                <strong>Observações do solicitante:</strong> {{ material_request.notes }}
+            </div>
+        {% endif %}
+
+        <form method="post" novalidate
+              data-confirm-title="Confirmar Atendimento do Pedido"
+              data-confirm-message="Deseja confirmar o atendimento deste pedido? As movimentações de estoque serão geradas automaticamente."
+              data-confirm-button="Sim, confirmar atendimento"
+              data-confirm-btn-class="is-success">
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+                <div class="notification is-danger is-light is-size-7 mb-4">
+                    {% for error in form.non_field_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <div class="box p-5 mb-5">
+                <h2 class="title is-5 mb-2">Conferência e Liberação de Itens</h2>
+                <p class="is-size-7 has-text-grey mb-4">
+                    A quantidade total liberada deve ser menor ou igual à quantidade solicitada (informe <strong>0</strong> para itens em falta).
+                    Para materiais com lote/validade, a sugestão inicial segue a ordem <strong>FEFO</strong> (validade mais próxima primeiro), permitindo combinar múltiplos lotes.
+                </p>
+
+                {% for row in rows %}
+                    <div class="box is-shadowless mb-4 p-4 fulfill-row"
+                         data-requested="{{ row.remaining }}"
+                         data-unit="{{ row.item.material.unit }}"
+                         style="border: 1px solid #e5e7eb; background-color: #fcfcfd;">
+                        <div class="level is-mobile mb-3 is-flex-wrap-wrap" style="gap: 0.5rem;">
+                            <div class="level-left">
+                                <div>
+                                    <p class="has-text-weight-semibold is-size-6">{{ row.item.material.name }}</p>
+                                    <p class="is-size-7 has-text-grey">
+                                        Solicitado: <strong class="has-text-dark">{{ row.item.requested_quantity|floatformat:"-3" }} {{ row.item.material.unit }}</strong>
+                                        {% if row.item.fulfilled_quantity > 0 %}
+                                            · Já liberado: <strong class="has-text-info-dark">{{ row.already_fulfilled_display }} {{ row.item.material.unit }}</strong>
+                                        {% endif %}
+                                        · Falta liberar: <strong class="has-text-dark">{{ row.remaining_display }} {{ row.item.material.unit }}</strong>
+                                        · Saldo disponível:
+                                        <strong class="{% if row.available_total == '0' %}has-text-danger{% else %}has-text-dark{% endif %}">
+                                            {{ row.available_total }} {{ row.item.material.unit }}
+                                        </strong>
+                                    </p>
+                                </div>
+                            </div>
+                            {% if row.is_fully_fulfilled %}
+                                <div class="level-right">
+                                    <span class="tag is-success is-light is-medium">Totalmente atendido</span>
+                                </div>
+                            {% elif row.item.material.requires_tracking %}
+                                <div class="level-right">
+                                    <span class="tag is-light is-medium alloc-summary-tag">
+                                        Total a liberar: 0 / {{ row.remaining_display }} {{ row.item.material.unit }}
+                                    </span>
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        {% if row.is_fully_fulfilled %}
+                            <input type="hidden" name="fulfilled_{{ row.item.pk }}" value="0">
+                        {% elif row.item.material.requires_tracking %}
+                            {% if row.balances %}
+                                <div class="table-container mb-0">
+                                    <table class="table is-fullwidth is-narrow is-hoverable is-size-7 mb-0" style="background: #ffffff;">
+                                        <thead>
+                                            <tr>
+                                                {% if row.item.material.track_batch %}<th>Lote</th>{% endif %}
+                                                {% if row.item.material.track_expiration %}<th>Validade</th>{% endif %}
+                                                <th class="has-text-right">Saldo no Lote</th>
+                                                <th style="width: 170px;" class="has-text-right">Qtd. a Liberar</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for bal in row.balances %}
+                                                <tr>
+                                                    {% if row.item.material.track_batch %}
+                                                        <td class="is-vcentered">
+                                                            <span class="tag is-info is-light">{{ bal.batch_number }}</span>
+                                                        </td>
+                                                    {% endif %}
+                                                    {% if row.item.material.track_expiration %}
+                                                        <td class="is-vcentered">
+                                                            <span class="tag is-warning is-light">{{ bal.expiration_display|default:"—" }}</span>
+                                                        </td>
+                                                    {% endif %}
+                                                    <td class="has-text-right is-vcentered has-text-weight-medium">
+                                                        {{ bal.quantity_display }} {{ row.item.material.unit }}
+                                                    </td>
+                                                    <td class="is-vcentered">
+                                                        <input
+                                                            class="input is-small has-text-right alloc-qty-input"
+                                                            type="number"
+                                                            step="any"
+                                                            min="0"
+                                                            max="{{ bal.quantity }}"
+                                                            name="alloc_{{ row.item.pk }}_{{ bal.id }}"
+                                                            value="{{ bal.alloc_val }}"
+                                                            aria-label="Quantidade a liberar do lote {{ bal.batch_number }}"
+                                                        >
+                                                    </td>
+                                                </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            {% else %}
+                                <input type="hidden" name="fulfilled_{{ row.item.pk }}" value="0">
+                                <p class="is-size-7 has-text-danger">
+                                    Nenhum lote com saldo disponível neste almoxarifado. Este item será liberado com quantidade 0.
+                                </p>
+                            {% endif %}
+                        {% else %}
+                            <div class="columns is-vcentered is-variable is-2">
+                                <div class="column is-12-mobile is-4-tablet">
+                                    <div class="field mb-0">
+                                        <label class="label is-small" for="fulfilled_{{ row.item.pk }}">
+                                            Qtd. a Liberar Agora ({{ row.item.material.unit }}) <span class="has-text-danger">*</span>
+                                        </label>
+                                        <div class="control">
+                                            <input
+                                                class="input"
+                                                type="number"
+                                                step="any"
+                                                min="0"
+                                                max="{{ row.remaining }}"
+                                                name="fulfilled_{{ row.item.pk }}"
+                                                id="fulfilled_{{ row.item.pk }}"
+                                                value="{{ row.qty_val }}"
+                                                required
+                                            >
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endif %}
+
+                        {% if not row.is_fully_fulfilled and row.available_assets %}
+                            <div class="notification is-light p-3 mt-3 mb-0">
+                                <p class="is-size-7 has-text-weight-semibold mb-2">
+                                    Selecionar Patrimônios / Nº de Série (opcional — deixe desmarcado para controlar manualmente):
+                                </p>
+                                <div class="tags mb-0">
+                                    {% for asset in row.available_assets %}
+                                        <label class="tag is-white is-medium" style="cursor: pointer; border: 1px solid #dbdbdb;">
+                                            <input
+                                                type="checkbox"
+                                                class="mr-1"
+                                                name="assets_{{ row.item.pk }}"
+                                                value="{{ asset.id }}"
+                                                {% if asset.id|stringformat:"s" in row.selected_asset_ids %}checked{% endif %}
+                                            >
+                                            <span>{{ asset.label }}</span>
+                                        </label>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        {% endif %}
+                    </div>
+                {% endfor %}
+            </div>
+
+            <div class="box p-5">
+                <div class="field">
+                    <label class="label is-small" for="{{ form.fulfillment_notes.id_for_label }}">
+                        {{ form.fulfillment_notes.label }}
+                    </label>
+                    <div class="control">{{ form.fulfillment_notes }}</div>
+                </div>
+
+                <hr>
+
+                <div class="buttons is-right">
+                    <a href="{% url 'inventory:fulfillment_list' %}" class="button is-light">Cancelar</a>
+                    <button type="submit" class="button is-success">
+                        {% if material_request.is_transfer_request %}
+                            Confirmar atendimento e gerar transferência
+                        {% else %}
+                            Confirmar atendimento e gerar saída
+                        {% endif %}
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        document.querySelectorAll('.fulfill-row').forEach((row) => {
+            const inputs = row.querySelectorAll('.alloc-qty-input');
+            const summaryTag = row.querySelector('.alloc-summary-tag');
+            if (!inputs.length || !summaryTag) return;
+
+            const requested = parseFloat(row.dataset.requested || '0') || 0;
+            const unit = row.dataset.unit || '';
+
+            function updateSummary() {
+                let sum = 0;
+                inputs.forEach((inp) => {
+                    const val = parseFloat(inp.value || '0');
+                    if (!isNaN(val) && val > 0) sum += val;
+                });
+                const sumDisplay = Number(sum.toFixed(3)).toString();
+                const reqDisplay = Number(requested.toFixed(3)).toString();
+                summaryTag.textContent = `Total a liberar: ${sumDisplay} / ${reqDisplay} ${unit}`;
+
+                summaryTag.classList.remove('is-light', 'is-success', 'is-danger', 'is-warning');
+                if (sum > requested + 0.0001) {
+                    summaryTag.classList.add('is-danger', 'is-light');
+                } else if (Math.abs(sum - requested) < 0.0001) {
+                    summaryTag.classList.add('is-success', 'is-light');
+                } else if (sum > 0) {
+                    summaryTag.classList.add('is-warning', 'is-light');
+                } else {
+                    summaryTag.classList.add('is-light');
+                }
+            }
+
+            inputs.forEach((inp) => inp.addEventListener('input', updateSummary));
+            updateSummary();
+        });
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,149 @@
+{% extends 'base.html' %}
+
+{% block title %}Imprimir Pedido de Compra #{{ order.pk }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .print-sheet {
+        background: #ffffff;
+        border: 1px solid #dbdbdb;
+        border-radius: 6px;
+        padding: 2rem;
+    }
+    .signature-line {
+        border-top: 1px solid #4a4a4a;
+        padding-top: 0.4rem;
+        margin-top: 3rem;
+        text-align: center;
+        font-size: 0.8rem;
+        color: #4a4a4a;
+    }
+    @media print {
+        nav.navbar,
+        .no-print,
+        .notification {
+            display: none !important;
+        }
+        main.section {
+            padding: 0 !important;
+        }
+        .container {
+            max-width: 100% !important;
+            width: 100% !important;
+        }
+        .print-sheet {
+            border: none !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="level mb-4 no-print">
+    <div class="level-left">
+        <a href="{% url 'inventory:purchase_order_detail' order.pk %}" class="button is-light">← Voltar ao pedido</a>
+    </div>
+    <div class="level-right">
+        <button type="button" class="button is-link" onclick="window.print()">Imprimir pedido</button>
+    </div>
+</div>
+
+<div class="print-sheet">
+    <div class="level pb-4 mb-4" style="border-bottom: 2px solid #363636;">
+        <div class="level-left">
+            <div>
+                <p class="heading has-text-grey mb-1">Controle de Estoque</p>
+                <h1 class="title is-3 mb-0">PEDIDO DE COMPRA #{{ order.pk }}</h1>
+            </div>
+        </div>
+        <div class="level-right has-text-right">
+            <div>
+                <p class="is-size-6"><strong>Data de Emissão:</strong> {{ order.issue_date|date:"d/m/Y" }}</p>
+                <p class="is-size-7 has-text-grey">Status: {{ order.get_status_display }}</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="columns is-multiline mb-5">
+        <div class="column is-7">
+            <p class="heading has-text-grey">Fornecedor</p>
+            <p class="is-size-5 has-text-weight-semibold">{{ order.supplier.name }}</p>
+            <p class="is-size-7 has-text-grey-dark">
+                {% if order.supplier.document %}CNPJ/CPF: {{ order.supplier.document }}{% endif %}
+                {% if order.supplier.contact_name %} · Contato: {{ order.supplier.contact_name }}{% endif %}
+            </p>
+            <p class="is-size-7 has-text-grey-dark">
+                {% if order.supplier.phone %}Tel.: {{ order.supplier.phone }}{% endif %}
+                {% if order.supplier.email %} · E-mail: {{ order.supplier.email }}{% endif %}
+            </p>
+        </div>
+        <div class="column is-5">
+            <p class="heading has-text-grey">Solicitante</p>
+            <p class="has-text-weight-semibold">{{ order.requested_by.get_full_name|default:order.requested_by.username }}</p>
+            {% if order.requested_by.email %}
+                <p class="is-size-7 has-text-grey-dark">{{ order.requested_by.email }}</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <table class="table is-fullwidth is-bordered is-striped mb-5">
+        <thead>
+            <tr>
+                <th style="width: 50px;" class="has-text-centered">#</th>
+                <th>Descrição / Material</th>
+                <th style="width: 100px;" class="has-text-centered">Unidade</th>
+                <th style="width: 140px;" class="has-text-right">Qtd. Solicitada</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in order.items.all %}
+                <tr>
+                    <td class="has-text-centered">{{ forloop.counter }}</td>
+                    <td>
+                        <strong>{{ item.display_name }}</strong>
+                        {% if item.is_unregistered %}
+                            <span class="is-size-7 has-text-grey"> (Item novo)</span>
+                        {% endif %}
+                    </td>
+                    <td class="has-text-centered">
+                        {{ item.display_order_unit }}
+                    </td>
+                    <td class="has-text-right has-text-weight-semibold">
+                        {{ item.display_order_quantity|floatformat:"-3" }}
+                        {% if item.has_order_conversion %}
+                            <div class="is-size-7 has-text-grey has-text-weight-normal">(equiv. {{ item.requested_quantity|floatformat:"-3" }} {{ item.material.unit }})</div>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    {% if order.notes %}
+        <div class="mb-5">
+            <p class="heading has-text-grey">Observações / Condições de Entrega</p>
+            <p class="is-size-6">{{ order.notes|linebreaksbr }}</p>
+        </div>
+    {% endif %}
+
+    <div class="columns is-variable is-6 mt-6">
+        <div class="column is-4">
+            <div class="signature-line">
+                Solicitante ({{ order.requested_by.get_full_name|default:order.requested_by.username }})
+            </div>
+        </div>
+        <div class="column is-4">
+            <div class="signature-line">
+                Aprovação / Compras
+            </div>
+        </div>
+        <div class="column is-4">
+            <div class="signature-line">
+                Fornecedor / Recebimento
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

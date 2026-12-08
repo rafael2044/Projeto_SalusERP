@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if object %}Editar Patrimônio{% else %}Novo Patrimônio / Serial{% endif %} · T.I.{% endblock %}
+
+{% block content %}
+<div class="columns is-centered">
+    <div class="column is-12-tablet is-9-desktop">
+        <div class="level mb-5">
+            <div class="level-left">
+                <div>
+                    <h1 class="title is-3 mb-1">{% if object %}Editar Patrimônio / Serial{% else %}Novo Patrimônio / Nº de Série{% endif %}</h1>
+                    <p class="subtitle is-6 has-text-grey">Identifique individualmente uma unidade física (ex.: notebook, monitor, desktop).</p>
+                </div>
+            </div>
+            <div class="level-right">
+                <a href="{% url 'it_assets:asset_list' %}" class="button is-light">Voltar</a>
+            </div>
+        </div>
+
+        <div class="box p-5">
+            {% if form.non_field_errors %}
+                <div class="notification is-danger is-light is-size-7 mb-4">
+                    {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+                </div>
+            {% endif %}
+
+            <form method="post" novalidate>
+                {% csrf_token %}
+                <div class="columns is-multiline">
+                    <div class="column is-12-tablet is-6-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.it_profile.id_for_label }}">{{ form.it_profile.label }} <span class="has-text-danger">*</span></label>
+                            <div class="control"><div class="select is-fullwidth">{{ form.it_profile }}</div></div>
+                            {% for error in form.it_profile.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+                    <div class="column is-6-tablet is-3-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.asset_tag.id_for_label }}">{{ form.asset_tag.label }}</label>
+                            <div class="control">{{ form.asset_tag }}</div>
+                            {% for error in form.asset_tag.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+                    <div class="column is-6-tablet is-3-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.serial_number.id_for_label }}">{{ form.serial_number.label }}</label>
+                            <div class="control">{{ form.serial_number }}</div>
+                            {% for error in form.serial_number.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+                    <div class="column is-6-tablet is-4-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.status.id_for_label }}">{{ form.status.label }} <span class="has-text-danger">*</span></label>
+                            <div class="control"><div class="select is-fullwidth">{{ form.status }}</div></div>
+                        </div>
+                    </div>
+                    <div class="column is-6-tablet is-4-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.warehouse.id_for_label }}">{{ form.warehouse.label }}</label>
+                            <div class="control"><div class="select is-fullwidth">{{ form.warehouse }}</div></div>
+                        </div>
+                    </div>
+                    <div class="column is-12-tablet is-4-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.cost_center.id_for_label }}">{{ form.cost_center.label }}</label>
+                            <div class="control"><div class="select is-fullwidth">{{ form.cost_center }}</div></div>
+                        </div>
+                    </div>
+                    <div class="column is-12-tablet is-6-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.assigned_to.id_for_label }}">{{ form.assigned_to.label }}</label>
+                            <div class="control">{{ form.assigned_to }}</div>
+                        </div>
+                    </div>
+                    <div class="column is-6-tablet is-3-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.acquisition_date.id_for_label }}">{{ form.acquisition_date.label }}</label>
+                            <div class="control">{{ form.acquisition_date }}</div>
+                        </div>
+                    </div>
+                    <div class="column is-6-tablet is-3-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.warranty_until.id_for_label }}">{{ form.warranty_until.label }}</label>
+                            <div class="control">{{ form.warranty_until }}</div>
+                        </div>
+                    </div>
+                    <div class="column is-12">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.notes.id_for_label }}">{{ form.notes.label }}</label>
+                            <div class="control">{{ form.notes }}</div>
+                        </div>
+                    </div>
+                </div>
+                <hr>
+                <div class="buttons is-right">
+                    <a href="{% url 'it_assets:asset_list' %}" class="button is-light">Cancelar</a>
+                    <button type="submit" class="button is-link">{% if object %}Salvar alterações{% else %}Cadastrar patrimônio{% endif %}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

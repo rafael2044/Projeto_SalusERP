@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+
+{% block title %}Excluir Tipo de Item de T.I. · SalusERP{% endblock %}
+
+{% block content %}
+<div class="columns is-centered">
+    <div class="column is-12-tablet is-6-desktop">
+        <div class="box">
+            <h1 class="title is-4 mb-2">Confirmar exclusão</h1>
+            <p class="mb-4">Tem certeza que deseja excluir o tipo <strong>{{ item_type.name }}</strong>?</p>
+            <p class="is-size-7 has-text-grey mb-5">Caso existam materiais de T.I. vinculados, a exclusão será bloqueada.</p>
+            <form method="post">
+                {% csrf_token %}
+                <div class="buttons is-right">
+                    <a href="{% url 'it_assets:type_list' %}" class="button is-light">Cancelar</a>
+                    <button type="submit" class="button is-danger">Confirmar exclusão</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

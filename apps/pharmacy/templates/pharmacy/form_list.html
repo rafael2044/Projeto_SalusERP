@@ -1,0 +1,134 @@
+{% extends 'base.html' %}
+{% load pagination_tags %}
+
+{% block title %}Formas Farmacêuticas · SalusERP{% endblock %}
+
+{% block content %}
+<div class="level mb-5">
+    <div class="level-left">
+        <div>
+            <h1 class="title is-3 mb-1">Formas Farmacêuticas</h1>
+            <p class="subtitle is-6 has-text-grey">
+                Gerencie as formas farmacêuticas disponíveis para medicamentos (ex.: Comprimido, Cápsula, Solução Oral, Injetável).
+            </p>
+        </div>
+    </div>
+    <div class="level-right">
+        <div class="buttons">
+            {% if perms.core.access_medicamentos_page %}
+                <a href="{% url 'pharmacy:medication_list' %}" class="button is-light">
+                    Ver medicamentos
+                </a>
+            {% endif %}
+            {% if perms.pharmacy.add_pharmaceuticalform %}
+                <a href="{% url 'pharmacy:form_create' %}" class="button is-link">
+                    Nova forma
+                </a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="box mb-5">
+    <form method="get" class="columns is-multiline is-vcentered is-variable is-2">
+        <div class="column is-12-tablet is-7-desktop">
+            <div class="control">
+                <input
+                    class="input"
+                    type="text"
+                    name="q"
+                    value="{{ search_query }}"
+                    placeholder="Buscar por nome ou descrição..."
+                >
+            </div>
+        </div>
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="control">
+                <div class="select is-fullwidth">
+                    <select name="status" aria-label="Filtrar por status">
+                        <option value="" {% if not status_filter %}selected{% endif %}>Todos os status</option>
+                        <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Ativas</option>
+                        <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inativas</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="column is-6-tablet is-2-desktop">
+            <button type="submit" class="button is-link is-light is-fullwidth">Filtrar</button>
+        </div>
+        {% if search_query or status_filter %}
+            <div class="column is-12 pt-0">
+                <a href="{% url 'pharmacy:form_list' %}" class="is-size-7 has-text-grey">Limpar filtros aplicados</a>
+            </div>
+        {% endif %}
+    </form>
+</div>
+
+<div class="box">
+    {% if forms_list %}
+        <div class="table-container">
+            <table class="table is-fullwidth is-hoverable">
+                <thead>
+                    <tr>
+                        {% sort_th 'name' 'Forma Farmacêutica' %}
+                        {% sort_th 'medications' 'Medicamentos' %}
+                        {% sort_th 'status' 'Status' %}
+                        {% if perms.pharmacy.change_pharmaceuticalform or perms.pharmacy.delete_pharmaceuticalform %}
+                            <th class="has-text-right">Ações</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in forms_list %}
+                        <tr>
+                            <td class="is-vcentered">
+                                <p class="has-text-weight-medium">{{ item.name }}</p>
+                                {% if item.description %}
+                                    <p class="is-size-7 has-text-grey">{{ item.description|truncatechars:80 }}</p>
+                                {% endif %}
+                            </td>
+                            <td class="is-vcentered">
+                                <span class="tag is-light">{{ item.medications_count }}</span>
+                            </td>
+                            <td class="is-vcentered">
+                                {% if item.is_active %}
+                                    <span class="tag is-success is-light">Ativa</span>
+                                {% else %}
+                                    <span class="tag is-light">Inativa</span>
+                                {% endif %}
+                            </td>
+                            {% if perms.pharmacy.change_pharmaceuticalform or perms.pharmacy.delete_pharmaceuticalform %}
+                                <td class="has-text-right is-vcentered">
+                                    <div class="buttons is-right are-small">
+                                        {% if perms.pharmacy.change_pharmaceuticalform %}
+                                            <a href="{% url 'pharmacy:form_update' item.pk %}" class="button is-light">Editar</a>
+                                        {% endif %}
+                                        {% if perms.pharmacy.delete_pharmaceuticalform %}
+                                            <a href="{% url 'pharmacy:form_delete' item.pk %}" class="button is-danger is-light">Excluir</a>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            {% endif %}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include 'partials/pagination.html' %}
+    {% else %}
+        <div class="has-text-centered py-6">
+            <p class="title is-5 has-text-grey mb-2">Nenhuma forma farmacêutica encontrada</p>
+            <p class="is-size-6 has-text-grey-light mb-4">
+                {% if search_query or status_filter %}
+                    Tente ajustar os filtros aplicados.
+                {% else %}
+                    Cadastre formas como Comprimido, Cápsula, Solução Oral ou Injetável para começar.
+                {% endif %}
+            </p>
+            {% if not search_query and not status_filter and perms.pharmacy.add_pharmaceuticalform %}
+                <a href="{% url 'pharmacy:form_create' %}" class="button is-link is-light">Cadastrar forma</a>
+            {% endif %}
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

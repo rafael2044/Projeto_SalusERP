@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+
+{% block title %}Excluir Setor / Centro de Custo · SalusERP{% endblock %}
+
+{% block content %}
+<div class="columns is-centered">
+    <div class="column is-12-tablet is-6-desktop">
+        <div class="box p-6">
+            <h1 class="title is-4 mb-3">Excluir setor / centro de custo</h1>
+            <p class="mb-5 has-text-grey-dark">
+                Tem certeza que deseja excluir o setor
+                <strong>{{ cost_center.name }}</strong>?
+                Esta ação não pode ser desfeita.
+            </p>
+
+            <form method="post">
+                {% csrf_token %}
+                <div class="buttons is-right">
+                    <a href="{% url 'inventory:costcenter_list' %}" class="button is-light">Cancelar</a>
+                    <button type="submit" class="button is-danger">Confirmar exclusão</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

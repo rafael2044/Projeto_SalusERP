@@ -1,0 +1,197 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if medication %}Editar Medicamento{% else %}Cadastrar Medicamento{% endif %} · SalusERP{% endblock %}
+
+{% block content %}
+<div class="columns is-centered">
+    <div class="column is-12-tablet is-10-desktop">
+        <div class="level mb-5">
+            <div class="level-left">
+                <div>
+                    <h1 class="title is-3 mb-1">
+                        {% if medication %}Editar Cadastro de Medicamento{% else %}Cadastro Complementar de Medicamento{% endif %}
+                    </h1>
+                    <p class="subtitle is-6 has-text-grey">
+                        Material vinculado: <strong>{{ material }}</strong> ({{ material.category.name }} · {{ material.unit }})
+                    </p>
+                </div>
+            </div>
+            <div class="level-right">
+                <div class="buttons">
+                    {% if perms.core.access_materiais_page %}
+                        <a href="{% url 'materials:detail' material.pk %}" class="button is-light">Ver material</a>
+                    {% endif %}
+                    <a href="{% url 'pharmacy:medication_list' %}" class="button is-light">Voltar aos medicamentos</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="box p-5">
+            {% if form.non_field_errors %}
+                <div class="notification is-danger is-light is-size-7 mb-4">
+                    {% for error in form.non_field_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <form method="post" novalidate>
+                {% csrf_token %}
+
+                <div class="columns is-multiline">
+                    <div class="column is-12-tablet is-6-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.name.id_for_label }}">
+                                {{ form.name.label }} <span class="has-text-danger">*</span>
+                            </label>
+                            <div class="control">{{ form.name }}</div>
+                            {% for error in form.name.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-tablet is-6-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.manufacturer.id_for_label }}">
+                                {{ form.manufacturer.label }}
+                            </label>
+                            <div class="control">{{ form.manufacturer }}</div>
+                            {% for error in form.manufacturer.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-tablet is-6-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.pharmacological_group.id_for_label }}">
+                                {{ form.pharmacological_group.label }} <span class="has-text-danger">*</span>
+                            </label>
+                            <div class="control">
+                                <div class="select is-fullwidth">
+                                    {{ form.pharmacological_group }}
+                                </div>
+                            </div>
+                            {% if perms.pharmacy.add_pharmacologicalgroup %}
+                                <p class="help has-text-grey">
+                                    Não encontrou?
+                                    <a href="#" data-quick-modal="qm-pharma-group" data-target-select="{{ form.pharmacological_group.id_for_label }}">+ Cadastrar grupo farmacológico</a>
+                                </p>
+                            {% endif %}
+                            {% for error in form.pharmacological_group.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-tablet is-6-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.pharmaceutical_form.id_for_label }}">
+                                {{ form.pharmaceutical_form.label }} <span class="has-text-danger">*</span>
+                            </label>
+                            <div class="control">
+                                <div class="select is-fullwidth">
+                                    {{ form.pharmaceutical_form }}
+                                </div>
+                            </div>
+                            {% if perms.pharmacy.add_pharmaceuticalform %}
+                                <p class="help has-text-grey">
+                                    Não encontrou?
+                                    <a href="#" data-quick-modal="qm-pharma-form" data-target-select="{{ form.pharmaceutical_form.id_for_label }}">+ Cadastrar forma farmacêutica</a>
+                                </p>
+                            {% endif %}
+                            {% for error in form.pharmaceutical_form.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-tablet is-4-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.presentation.id_for_label }}">
+                                {{ form.presentation.label }}
+                            </label>
+                            <div class="control">{{ form.presentation }}</div>
+                            {% for error in form.presentation.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-tablet is-4-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.presentation_type.id_for_label }}">
+                                {{ form.presentation_type.label }}
+                            </label>
+                            <div class="control">{{ form.presentation_type }}</div>
+                            {% for error in form.presentation_type.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-tablet is-4-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.concentration.id_for_label }}">
+                                {{ form.concentration.label }}
+                            </label>
+                            <div class="control">{{ form.concentration }}</div>
+                            {% for error in form.concentration.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-tablet is-4-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.potency.id_for_label }}">
+                                {{ form.potency.label }}
+                            </label>
+                            <div class="control">{{ form.potency }}</div>
+                            {% for error in form.potency.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-tablet is-8-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.composition.id_for_label }}">
+                                {{ form.composition.label }}
+                            </label>
+                            <div class="control">{{ form.composition }}</div>
+                            {% for error in form.composition.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-tablet is-6-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.description.id_for_label }}">
+                                {{ form.description.label }}
+                            </label>
+                            <div class="control">{{ form.description }}</div>
+                            {% for error in form.description.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-tablet is-6-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.storage_conditions.id_for_label }}">
+                                {{ form.storage_conditions.label }}
+                            </label>
+                            <div class="control">{{ form.storage_conditions }}</div>
+                            {% for error in form.storage_conditions.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <hr>
+                <div class="buttons is-right">
+                    {% if medication %}
+                        <a href="{% url 'pharmacy:medication_detail' medication.pk %}" class="button is-light">Cancelar</a>
+                    {% else %}
+                        <a href="{% url 'pharmacy:medication_list' %}" class="button is-light">Cancelar</a>
+                    {% endif %}
+                    <button type="submit" class="button is-link">
+                        {% if medication %}Salvar alterações{% else %}Salvar medicamento{% endif %}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% if perms.pharmacy.add_pharmacologicalgroup %}
+    {% url 'pharmacy:group_quick_create' as pharma_group_url %}
+    {% include 'partials/quick_modals/simple_name_modal.html' with modal_id='qm-pharma-group' modal_title='Cadastro Rápido de Grupo Farmacológico' create_url=pharma_group_url name_placeholder='Ex.: Analgésicos, Antibióticos...' save_label='Cadastrar grupo' %}
+{% endif %}
+{% if perms.pharmacy.add_pharmaceuticalform %}
+    {% url 'pharmacy:form_quick_create' as pharma_form_url %}
+    {% include 'partials/quick_modals/simple_name_modal.html' with modal_id='qm-pharma-form' modal_title='Cadastro Rápido de Forma Farmacêutica' create_url=pharma_form_url name_placeholder='Ex.: Comprimido, Cápsula, Solução oral...' save_label='Cadastrar forma' %}
+{% endif %}
+{% endblock %}

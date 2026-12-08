@@ -1,0 +1,175 @@
+{% extends 'base.html' %}
+{% load pagination_tags %}
+
+{% block title %}Medicamentos · SalusERP{% endblock %}
+
+{% block content %}
+<div class="level mb-5">
+    <div class="level-left">
+        <div>
+            <h1 class="title is-3 mb-1">Medicamentos</h1>
+            <p class="subtitle is-6 has-text-grey">
+                Cadastros farmacológicos vinculados aos materiais de estoque.
+            </p>
+        </div>
+    </div>
+    <div class="level-right">
+        <div class="buttons">
+            {% if perms.core.access_grupos_farmacologicos_page %}
+                <a href="{% url 'pharmacy:group_list' %}" class="button is-light">
+                    Grupos Farmacológicos
+                </a>
+            {% endif %}
+            {% if perms.core.access_formas_farmaceuticas_page %}
+                <a href="{% url 'pharmacy:form_list' %}" class="button is-light">
+                    Formas Farmacêuticas
+                </a>
+            {% endif %}
+            {% if perms.core.access_materiais_page and perms.materials.add_material %}
+                <a href="{% url 'materials:create' %}" class="button is-link">
+                    Novo material
+                </a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% if pending_materials %}
+    <div class="notification is-warning is-light mb-5">
+        <p class="has-text-weight-semibold mb-2">
+            Materiais farmacológicos aguardando cadastro complementar ({{ pending_materials|length }})
+        </p>
+        <div class="tags mb-0">
+            {% for mat in pending_materials %}
+                {% if perms.pharmacy.add_medication %}
+                    <a href="{% url 'pharmacy:medication_by_material' mat.pk %}" class="tag is-warning is-medium">
+                        {{ mat.name }} · Completar cadastro →
+                    </a>
+                {% else %}
+                    <span class="tag is-warning is-medium">{{ mat.name }}</span>
+                {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+{% endif %}
+
+<div class="box mb-5">
+    <form method="get" class="columns is-multiline is-vcentered is-variable is-2">
+        <div class="column is-12-tablet is-4-desktop">
+            <div class="control">
+                <input
+                    class="input"
+                    type="text"
+                    name="q"
+                    value="{{ search_query }}"
+                    placeholder="Buscar por nome, fabricante, composição, SKU..."
+                >
+            </div>
+        </div>
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="control">
+                <div class="select is-fullwidth">
+                    <select name="group" aria-label="Filtrar por grupo farmacológico">
+                        <option value="" {% if not group_filter %}selected{% endif %}>Todos os grupos</option>
+                        {% for grp in pharmacological_groups %}
+                            <option value="{{ grp.pk }}" {% if group_filter == grp.pk|stringformat:"s" %}selected{% endif %}>{{ grp.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="control">
+                <div class="select is-fullwidth">
+                    <select name="form" aria-label="Filtrar por forma farmacêutica">
+                        <option value="" {% if not form_filter %}selected{% endif %}>Todas as formas</option>
+                        {% for pf in pharmaceutical_forms %}
+                            <option value="{{ pf.pk }}" {% if form_filter == pf.pk|stringformat:"s" %}selected{% endif %}>{{ pf.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="column is-12-tablet is-2-desktop">
+            <button type="submit" class="button is-link is-light is-fullwidth">Filtrar</button>
+        </div>
+        {% if search_query or group_filter or form_filter %}
+            <div class="column is-12 pt-0">
+                <a href="{% url 'pharmacy:medication_list' %}" class="is-size-7 has-text-grey">Limpar filtros aplicados</a>
+            </div>
+        {% endif %}
+    </form>
+</div>
+
+<div class="box">
+    {% if medications %}
+        <div class="table-container">
+            <table class="table is-fullwidth is-hoverable">
+                <thead>
+                    <tr>
+                        {% sort_th 'name' 'Medicamento' %}
+                        {% sort_th 'material' 'Material (Estoque)' %}
+                        {% sort_th 'group' 'Grupo Farmacológico' %}
+                        {% sort_th 'form' 'Forma / Concentração' %}
+                        {% sort_th 'manufacturer' 'Fabricante' %}
+                        <th class="has-text-right">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for med in medications %}
+                        <tr>
+                            <td class="is-vcentered">
+                                <a href="{% url 'pharmacy:medication_detail' med.pk %}" class="has-text-weight-medium has-text-dark">
+                                    {{ med.name }}
+                                </a>
+                                {% if med.presentation %}
+                                    <p class="is-size-7 has-text-grey">{{ med.presentation }}</p>
+                                {% endif %}
+                            </td>
+                            <td class="is-vcentered is-size-7">
+                                {% if perms.core.access_materiais_page %}
+                                    <a href="{% url 'materials:detail' med.material.pk %}">{{ med.material }}</a>
+                                {% else %}
+                                    {{ med.material }}
+                                {% endif %}
+                                <span class="has-text-grey">({{ med.material.unit }})</span>
+                            </td>
+                            <td class="is-vcentered">
+                                <span class="tag is-info is-light">{{ med.pharmacological_group.name }}</span>
+                            </td>
+                            <td class="is-vcentered is-size-7">
+                                <p class="has-text-weight-medium">{{ med.pharmaceutical_form.name }}</p>
+                                {% if med.concentration %}
+                                    <p class="has-text-grey">{{ med.concentration }}</p>
+                                {% endif %}
+                            </td>
+                            <td class="is-vcentered is-size-7">
+                                {{ med.manufacturer|default:"—" }}
+                            </td>
+                            <td class="has-text-right is-vcentered">
+                                <div class="buttons is-right are-small">
+                                    <a href="{% url 'pharmacy:medication_detail' med.pk %}" class="button is-light">Ver</a>
+                                    {% if perms.pharmacy.change_medication %}
+                                        <a href="{% url 'pharmacy:medication_by_material' med.material.pk %}" class="button is-light">Editar</a>
+                                    {% endif %}
+                                    {% if perms.pharmacy.delete_medication %}
+                                        <a href="{% url 'pharmacy:medication_delete' med.pk %}" class="button is-danger is-light">Excluir</a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include 'partials/pagination.html' %}
+    {% else %}
+        <div class="has-text-centered py-6">
+            <p class="title is-5 has-text-grey mb-2">Nenhum medicamento cadastrado</p>
+            <p class="is-size-6 has-text-grey-light">
+                Crie uma categoria configurada como <strong>Produto Farmacológico</strong> e vincule um material a ela para iniciar o cadastro.
+            </p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

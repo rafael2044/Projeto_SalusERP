@@ -1,0 +1,1124 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Nova Entrada · SalusERP{% endblock %}
+
+{% block content %}
+<div class="columns is-centered">
+    <div class="column is-12-tablet is-11-desktop">
+        <div class="level mb-5">
+            <div class="level-left">
+                <div>
+                    <h1 class="title is-3 mb-1">Entrada de Estoque</h1>
+                    <p class="subtitle is-6 has-text-grey">
+                        Registre a Nota Fiscal, os materiais recebidos e os valores financeiros para atualização do Custo Médio Ponderado.
+                    </p>
+                </div>
+            </div>
+            <div class="level-right">
+                <a href="{% url 'inventory:movement_list' %}" class="button is-light">
+                    Voltar
+                </a>
+            </div>
+        </div>
+
+        {% include 'inventory/_inventory_lock_banner.html' %}
+
+        <form method="post" novalidate
+              data-confirm-title="Confirmar Entrada de Estoque"
+              data-confirm-message="Deseja confirmar o lançamento desta entrada de materiais? Os saldos em estoque e o Custo Médio Ponderado serão atualizados."
+              data-confirm-button="Sim, confirmar entrada"
+              data-confirm-btn-class="is-success">
+            {% csrf_token %}
+
+            {% if form.non_field_errors or formset.non_form_errors %}
+                <div class="notification is-danger is-light is-size-7 mb-4">
+                    {% for error in form.non_field_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                    {% for error in formset.non_form_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <div class="box p-5 mb-5">
+                <h2 class="title is-5 mb-4">Dados da Entrada / Nota Fiscal</h2>
+                <div class="columns is-multiline">
+                    <div class="column is-12-mobile is-4-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.entry_type.id_for_label }}">
+                                {{ form.entry_type.label }} <span class="has-text-danger">*</span>
+                            </label>
+                            <div class="control">
+                                <div class="select is-fullwidth">
+                                    {{ form.entry_type }}
+                                </div>
+                            </div>
+                            {% for error in form.entry_type.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-mobile is-8-tablet is-hidden" id="field-source-loan">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.source_movement.id_for_label }}">
+                                {{ form.source_movement.label }}
+                            </label>
+                            <div class="control">
+                                <div class="select is-fullwidth">
+                                    {{ form.source_movement }}
+                                </div>
+                            </div>
+                            <p class="help has-text-grey">
+                                Ao selecionar um empréstimo pendente, o sistema preenche automaticamente os materiais, lotes e quantidades restantes.
+                            </p>
+                            {% for error in form.source_movement.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-mobile is-8-tablet is-hidden" id="field-purchase-order">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.purchase_order.id_for_label }}">
+                                {{ form.purchase_order.label }} <span class="has-text-danger">*</span>
+                            </label>
+                            <div class="control">
+                                <div class="select is-fullwidth">
+                                    {{ form.purchase_order }}
+                                </div>
+                            </div>
+                            <p class="help has-text-grey">
+                                Ao selecionar um pedido de compra, o fornecedor e os itens pendentes são carregados automaticamente.
+                            </p>
+                            {% for error in form.purchase_order.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12 is-hidden" id="loan-info-banner">
+                        <div class="notification is-info is-light py-2 px-3 mb-0 is-size-7" id="loan-info-text"></div>
+                    </div>
+
+                    <div class="column is-12-mobile is-6-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.supplier.id_for_label }}">
+                                <span id="supplier-label-text">{{ form.supplier.label }}</span> <span class="has-text-danger" id="supplier-req-mark">*</span>
+                            </label>
+                            <div class="control">
+                                <div class="select is-fullwidth">
+                                    {{ form.supplier }}
+                                </div>
+                            </div>
+                            {% if perms.suppliers.add_supplier %}
+                                <p class="help has-text-grey">
+                                    Não encontrou?
+                                    <a href="#" data-quick-modal="qm-supplier" data-target-select="{{ form.supplier.id_for_label }}">+ Cadastrar fornecedor / parceiro</a>
+                                </p>
+                            {% endif %}
+                            {% for error in form.supplier.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-mobile is-6-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.destination_warehouse.id_for_label }}">
+                                {{ form.destination_warehouse.label }} <span class="has-text-danger">*</span>
+                            </label>
+                            <div class="control">
+                                <div class="select is-fullwidth">
+                                    {{ form.destination_warehouse }}
+                                </div>
+                            </div>
+                            {% for error in form.destination_warehouse.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-mobile is-4-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.invoice_number.id_for_label }}">
+                                {{ form.invoice_number.label }} <span class="has-text-danger js-nf-req-mark">*</span>
+                            </label>
+                            <div class="control">
+                                {{ form.invoice_number }}
+                            </div>
+                            {% for error in form.invoice_number.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-mobile is-2-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.invoice_series.id_for_label }}">
+                                {{ form.invoice_series.label }}
+                            </label>
+                            <div class="control">
+                                {{ form.invoice_series }}
+                            </div>
+                            {% for error in form.invoice_series.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-6-mobile is-3-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.issue_date.id_for_label }}">
+                                {{ form.issue_date.label }} <span class="has-text-danger js-nf-req-mark">*</span>
+                            </label>
+                            <div class="control">
+                                {{ form.issue_date }}
+                            </div>
+                            {% for error in form.issue_date.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-6-mobile is-3-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.received_date.id_for_label }}">
+                                {{ form.received_date.label }} <span class="has-text-danger js-nf-req-mark">*</span>
+                            </label>
+                            <div class="control">
+                                {{ form.received_date }}
+                            </div>
+                            {% for error in form.received_date.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-6-mobile is-3-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.due_date.id_for_label }}">
+                                {{ form.due_date.label }}
+                            </label>
+                            <div class="control">
+                                {{ form.due_date }}
+                            </div>
+                            {% for error in form.due_date.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-6-mobile is-3-tablet">
+                        <div class="field">
+                            <label class="label is-small">Data de Lançamento</label>
+                            <div class="control">
+                                <input class="input is-static has-text-grey" type="text" value="{{ today|date:'d/m/Y' }} (automática)" readonly>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="box p-5 mb-5">
+                <div class="level mb-4">
+                    <div class="level-left">
+                        <h2 class="title is-5 mb-0">Materiais da Nota</h2>
+                    </div>
+                    <div class="level-right">
+                        <button type="button" class="button is-link is-light is-small" id="add-item-btn">
+                            + Adicionar material
+                        </button>
+                    </div>
+                </div>
+
+                {{ formset.management_form }}
+
+                <div id="items-container">
+                    {% for item_form in formset %}
+                        <div class="box is-shadowless mb-3 p-4 item-row {% if item_form.DELETE.value %}is-hidden{% endif %}" style="border: 1px solid #e5e7eb; background-color: #fcfcfd;">
+                            <div class="is-hidden">{{ item_form.DELETE }}{{ item_form.purchase_order_item }}</div>
+                            <div class="po-item-meta is-hidden mb-3"></div>
+                            <div class="columns is-multiline is-vcentered is-variable is-2">
+                                <div class="column is-12-tablet is-4-desktop">
+                                    <div class="field">
+                                        <label class="label is-small">Material <span class="has-text-danger">*</span></label>
+                                        {% include 'inventory/_material_search_field.html' with field=item_form.material %}
+                                        <p class="help has-text-grey item-info-help"></p>
+                                        {% for error in item_form.material.errors %}
+                                            <p class="help is-danger">{{ error }}</p>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+
+                                <div class="column is-6-tablet is-2-desktop">
+                                    <div class="field">
+                                        <label class="label is-small">
+                                            Qtd. <span class="has-text-grey item-unit-label"></span> <span class="has-text-danger">*</span>
+                                        </label>
+                                        <div class="control">
+                                            {{ item_form.quantity }}
+                                        </div>
+                                        {% for error in item_form.quantity.errors %}
+                                            <p class="help is-danger">{{ error }}</p>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+
+                                <div class="column is-6-tablet is-2-desktop">
+                                    <div class="field">
+                                        <label class="label is-small">
+                                            Valor Unit. (R$) <span class="has-text-danger js-cost-req-mark">*</span>
+                                        </label>
+                                        <div class="control">
+                                            {{ item_form.unit_cost }}
+                                        </div>
+                                        {% for error in item_form.unit_cost.errors %}
+                                            <p class="help is-danger">{{ error }}</p>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+
+                                <div class="column is-6-tablet is-2-desktop item-batch-wrapper is-hidden">
+                                    <div class="field">
+                                        <label class="label is-small">Lote <span class="has-text-danger">*</span></label>
+                                        <div class="control">
+                                            {{ item_form.batch_number }}
+                                        </div>
+                                        {% for error in item_form.batch_number.errors %}
+                                            <p class="help is-danger">{{ error }}</p>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+
+                                <div class="column is-6-tablet is-2-desktop item-expiration-wrapper is-hidden">
+                                    <div class="field">
+                                        <label class="label is-small">Validade <span class="has-text-danger">*</span></label>
+                                        <div class="control">
+                                            {{ item_form.expiration_date }}
+                                        </div>
+                                        {% for error in item_form.expiration_date.errors %}
+                                            <p class="help is-danger">{{ error }}</p>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+
+                                <div class="column is-12 item-conversion-wrapper is-hidden pt-0">
+                                    {{ item_form.entry_unit }}
+                                    <div class="columns is-variable is-2 is-vcentered">
+                                        <div class="column is-12-mobile is-6-tablet is-5-desktop">
+                                            <div class="field mb-0">
+                                                <label class="label is-small">Embalagem / Unidade da NF</label>
+                                                <div class="control">
+                                                    <div class="select is-small is-fullwidth">
+                                                        <select class="js-conversion-select" aria-label="Embalagem de entrada"></select>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="column is-6-mobile is-3-tablet is-2-desktop">
+                                            <div class="field mb-0">
+                                                <label class="label is-small">Fator (<span class="js-base-unit-label"></span>)</label>
+                                                <div class="control">
+                                                    {{ item_form.conversion_factor }}
+                                                </div>
+                                                {% for error in item_form.conversion_factor.errors %}
+                                                    <p class="help is-danger">{{ error }}</p>
+                                                {% endfor %}
+                                            </div>
+                                        </div>
+                                        <div class="column is-6-mobile is-3-tablet is-5-desktop">
+                                            <p class="is-size-7 has-text-link has-text-weight-medium item-conversion-preview mt-4"></p>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="column is-12 pt-0 is-flex is-justify-content-space-between is-align-items-center">
+                                    <span class="is-size-7 has-text-grey item-subtotal">Subtotal: R$ 0,00</span>
+                                    <button type="button" class="button is-danger is-light is-small remove-item-btn" title="Remover linha">
+                                        Remover
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="box p-5">
+                <h2 class="title is-5 mb-4">Resumo Financeiro e Observações</h2>
+                <div class="columns is-multiline">
+                    <div class="column is-6-mobile is-3-tablet">
+                        <div class="field">
+                            <label class="label is-small">Valor Total dos Produtos</label>
+                            <div class="control">
+                                <input class="input is-static has-text-weight-semibold" type="text" id="products-total-display" value="R$ 0,00" readonly>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="column is-6-mobile is-3-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.freight.id_for_label }}">
+                                {{ form.freight.label }}
+                            </label>
+                            <div class="control">
+                                {{ form.freight }}
+                            </div>
+                            {% for error in form.freight.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-6-mobile is-3-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.discount.id_for_label }}">
+                                {{ form.discount.label }}
+                            </label>
+                            <div class="control">
+                                {{ form.discount }}
+                            </div>
+                            {% for error in form.discount.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-6-mobile is-3-tablet">
+                        <div class="field">
+                            <label class="label is-small">Valor Total da Nota</label>
+                            <div class="control">
+                                <input class="input is-static title is-5 mb-0" type="text" id="invoice-grand-total" value="R$ 0,00" readonly>
+                            </div>
+                            <p class="help has-text-grey">Produtos + Frete − Desconto</p>
+                        </div>
+                    </div>
+
+                    <div class="column is-12 pt-0">
+                        <p class="is-size-7 has-text-grey">
+                            Frete e desconto são rateados proporcionalmente no custo unitário dos itens para o cálculo do Custo Médio Ponderado (CMP).
+                        </p>
+                    </div>
+
+                    <div class="column is-12">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.notes.id_for_label }}">
+                                {{ form.notes.label }}
+                            </label>
+                            <div class="control">
+                                {{ form.notes }}
+                            </div>
+                            {% for error in form.notes.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <hr>
+
+                <div class="buttons is-right">
+                    <a href="{% url 'inventory:movement_list' %}" class="button is-light">Cancelar</a>
+                    <button type="submit" class="button is-success">
+                        Registrar entrada
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<template id="empty-item-template">
+    <div class="box is-shadowless mb-3 p-4 item-row" style="border: 1px solid #e5e7eb; background-color: #fcfcfd;">
+        <div class="is-hidden">{{ formset.empty_form.DELETE }}{{ formset.empty_form.purchase_order_item }}</div>
+        <div class="po-item-meta is-hidden mb-3"></div>
+        <div class="columns is-multiline is-vcentered is-variable is-2">
+            <div class="column is-12-tablet is-4-desktop">
+                <div class="field">
+                    <label class="label is-small">Material <span class="has-text-danger">*</span></label>
+                    {% include 'inventory/_material_search_field.html' with field=formset.empty_form.material %}
+                    <p class="help has-text-grey item-info-help"></p>
+                </div>
+            </div>
+
+            <div class="column is-6-tablet is-2-desktop">
+                <div class="field">
+                    <label class="label is-small">
+                        Qtd. <span class="has-text-grey item-unit-label"></span> <span class="has-text-danger">*</span>
+                    </label>
+                    <div class="control">
+                        {{ formset.empty_form.quantity }}
+                    </div>
+                </div>
+            </div>
+
+            <div class="column is-6-tablet is-2-desktop">
+                <div class="field">
+                    <label class="label is-small">
+                        Valor Unit. (R$) <span class="has-text-danger">*</span>
+                    </label>
+                    <div class="control">
+                        {{ formset.empty_form.unit_cost }}
+                    </div>
+                </div>
+            </div>
+
+            <div class="column is-6-tablet is-2-desktop item-batch-wrapper is-hidden">
+                <div class="field">
+                    <label class="label is-small">Lote <span class="has-text-danger">*</span></label>
+                    <div class="control">
+                        {{ formset.empty_form.batch_number }}
+                    </div>
+                </div>
+            </div>
+
+            <div class="column is-6-tablet is-2-desktop item-expiration-wrapper is-hidden">
+                <div class="field">
+                    <label class="label is-small">Validade <span class="has-text-danger">*</span></label>
+                    <div class="control">
+                        {{ formset.empty_form.expiration_date }}
+                    </div>
+                </div>
+            </div>
+
+            <div class="column is-12 item-conversion-wrapper is-hidden pt-0">
+                {{ formset.empty_form.entry_unit }}
+                <div class="columns is-variable is-2 is-vcentered">
+                    <div class="column is-12-mobile is-6-tablet is-5-desktop">
+                        <div class="field mb-0">
+                            <label class="label is-small">Embalagem / Unidade da NF</label>
+                            <div class="control">
+                                <div class="select is-small is-fullwidth">
+                                    <select class="js-conversion-select" aria-label="Embalagem de entrada"></select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="column is-6-mobile is-3-tablet is-2-desktop">
+                        <div class="field mb-0">
+                            <label class="label is-small">Fator (<span class="js-base-unit-label"></span>)</label>
+                            <div class="control">
+                                {{ formset.empty_form.conversion_factor }}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="column is-6-mobile is-3-tablet is-5-desktop">
+                        <p class="is-size-7 has-text-link has-text-weight-medium item-conversion-preview mt-4"></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="column is-12 pt-0 is-flex is-justify-content-space-between is-align-items-center">
+                <span class="is-size-7 has-text-grey item-subtotal">Subtotal: R$ 0,00</span>
+                <button type="button" class="button is-danger is-light is-small remove-item-btn" title="Remover linha">
+                    Remover
+                </button>
+            </div>
+        </div>
+    </div>
+</template>
+
+{{ selected_materials_map|json_script:"selected-materials-data" }}
+
+<!-- Modal de Cadastro Rápido de Material para Itens Não Cadastrados de Pedido de Compra -->
+<div class="modal" id="quick-material-modal">
+    <div class="modal-background js-close-quick-modal"></div>
+    <div class="modal-card">
+        <header class="modal-card-head">
+            <p class="modal-card-title is-size-5">Cadastrar Material do Pedido</p>
+            <button type="button" class="delete js-close-quick-modal" aria-label="Fechar"></button>
+        </header>
+        <section class="modal-card-body">
+            <div class="notification is-danger is-light is-size-7 is-hidden" id="quick-mat-error"></div>
+            <p class="is-size-7 has-text-grey mb-4">
+                Cadastre o material abaixo para vinculá-lo automaticamente ao item do pedido de compra e liberar o recebimento sem perder os dados desta entrada.
+            </p>
+            <div class="field">
+                <label class="label is-small" for="qm-name">Nome do Material <span class="has-text-danger">*</span></label>
+                <div class="control"><input class="input" type="text" id="qm-name" required></div>
+            </div>
+            <div class="columns is-multiline">
+                <div class="column is-6">
+                    <div class="field">
+                        <label class="label is-small" for="qm-category">Categoria <span class="has-text-danger">*</span></label>
+                        <div class="control">
+                            <div class="select is-fullwidth">
+                                <select id="qm-category">
+                                    <option value="">Selecione uma categoria</option>
+                                    {% for cat in quick_categories %}
+                                        <option value="{{ cat.pk }}">{{ cat.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="column is-6">
+                    <div class="field">
+                        <label class="label is-small" for="qm-unit">Unidade de Medida <span class="has-text-danger">*</span></label>
+                        <div class="control">
+                            <div class="select is-fullwidth">
+                                <select id="qm-unit">
+                                    {% for u in quick_units %}
+                                        <option value="{{ u.pk }}" {% if u.code == 'UN' %}selected{% endif %}>{{ u.full_label }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="column is-6">
+                    <div class="field">
+                        <label class="label is-small" for="qm-sku">SKU (opcional)</label>
+                        <div class="control"><input class="input" type="text" id="qm-sku" placeholder="Ex.: MAT-100"></div>
+                    </div>
+                </div>
+                <div class="column is-6">
+                    <div class="field">
+                        <label class="label is-small" for="qm-min-stock">Estoque Mínimo</label>
+                        <div class="control"><input class="input" type="number" step="any" min="0" id="qm-min-stock" value="0"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <footer class="modal-card-foot is-justify-content-flex-end">
+            <button type="button" class="button is-light js-close-quick-modal">Cancelar</button>
+            <button type="button" class="button is-link" id="qm-save-btn">Cadastrar e vincular</button>
+        </footer>
+    </div>
+</div>
+
+{% include 'partials/quick_modals/supplier_modal.html' %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/material_autocomplete.js' %}"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const container = document.getElementById('items-container');
+        const addBtn = document.getElementById('add-item-btn');
+        const template = document.getElementById('empty-item-template');
+        const totalFormsInput = document.getElementById('id_items-TOTAL_FORMS');
+        const productsTotalEl = document.getElementById('products-total-display');
+        const invoiceTotalEl = document.getElementById('invoice-grand-total');
+        const freightInput = document.getElementById('{{ form.freight.id_for_label }}');
+        const discountInput = document.getElementById('{{ form.discount.id_for_label }}');
+        const selectedMap = JSON.parse(document.getElementById('selected-materials-data').textContent);
+        const searchUrl = "{% url 'materials:search_api' %}";
+        const entryTypeSelect = document.getElementById('{{ form.entry_type.id_for_label }}');
+        const sourceLoanSelect = document.getElementById('{{ form.source_movement.id_for_label }}');
+        const purchaseOrderSelect = document.getElementById('{{ form.purchase_order.id_for_label }}');
+        const supplierSelect = document.getElementById('{{ form.supplier.id_for_label }}');
+        const destWarehouseSelect = document.getElementById('{{ form.destination_warehouse.id_for_label }}');
+        const fieldSourceLoan = document.getElementById('field-source-loan');
+        const fieldPurchaseOrder = document.getElementById('field-purchase-order');
+        const loanInfoBanner = document.getElementById('loan-info-banner');
+        const loanInfoText = document.getElementById('loan-info-text');
+        const supplierLabelText = document.getElementById('supplier-label-text');
+        const supplierReqMark = document.getElementById('supplier-req-mark');
+        const loanApiPattern = "{% url 'inventory:loan_detail_api' 0 %}";
+        const poApiPattern = "{% url 'inventory:purchase_order_detail_api' 0 %}";
+        const poLinkApiPattern = "{% url 'inventory:purchase_order_item_link_api' 0 %}";
+        const csrfToken = document.querySelector('input[name="csrfmiddlewaretoken"]')?.value || '';
+
+        // Modal de cadastro rápido de material para itens avulsos
+        const qmModal = document.getElementById('quick-material-modal');
+        const qmError = document.getElementById('quick-mat-error');
+        const qmName = document.getElementById('qm-name');
+        const qmCategory = document.getElementById('qm-category');
+        const qmUnit = document.getElementById('qm-unit');
+        const qmSku = document.getElementById('qm-sku');
+        const qmMinStock = document.getElementById('qm-min-stock');
+        const qmSaveBtn = document.getElementById('qm-save-btn');
+        let activeQuickRow = null;
+        let activeQuickPoItemId = null;
+
+        function openQuickModal(row, poItemId, defaultName) {
+            activeQuickRow = row;
+            activeQuickPoItemId = poItemId;
+            if (qmName) qmName.value = defaultName || '';
+            if (qmSku) qmSku.value = '';
+            if (qmMinStock) qmMinStock.value = '0';
+            if (qmError) {
+                qmError.textContent = '';
+                qmError.classList.add('is-hidden');
+            }
+            if (qmModal) qmModal.classList.add('is-active');
+        }
+
+        function closeQuickModal() {
+            if (qmModal) qmModal.classList.remove('is-active');
+            activeQuickRow = null;
+            activeQuickPoItemId = null;
+        }
+
+        document.querySelectorAll('.js-close-quick-modal').forEach((el) => {
+            el.addEventListener('click', closeQuickModal);
+        });
+
+        if (qmSaveBtn) {
+            qmSaveBtn.addEventListener('click', async () => {
+                if (!activeQuickPoItemId || !activeQuickRow) return;
+                const url = poLinkApiPattern.replace('/0/', `/${activeQuickPoItemId}/`);
+                const body = new URLSearchParams({
+                    mode: 'create',
+                    name: qmName?.value || '',
+                    category_id: qmCategory?.value || '',
+                    unit_id: qmUnit?.value || '',
+                    sku: qmSku?.value || '',
+                    minimum_stock: qmMinStock?.value || '0',
+                });
+                try {
+                    const resp = await fetch(url, {
+                        method: 'POST',
+                        headers: {
+                            'X-CSRFToken': csrfToken,
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                        },
+                        body: body.toString(),
+                    });
+                    const data = await resp.json();
+                    if (!resp.ok) {
+                        if (qmError) {
+                            qmError.textContent = data.error || 'Erro ao cadastrar material.';
+                            qmError.classList.remove('is-hidden');
+                        }
+                        return;
+                    }
+                    const mat = data.material;
+                    selectedMap[String(mat.id)] = mat;
+                    const row = activeQuickRow;
+                    const matInput = row.querySelector('input[name$="-material"]');
+                    const qtyInput = row.querySelector('input[name$="-quantity"]');
+                    const costInput = row.querySelector('input[name$="-unit_cost"]');
+                    const metaBox = row.querySelector('.po-item-meta');
+
+                    if (matInput) matInput.value = String(mat.id);
+                    if (qtyInput) {
+                        qtyInput.disabled = false;
+                        if (!qtyInput.value || Number(qtyInput.value) === 0) {
+                            qtyInput.value = row.dataset.poRemaining || '';
+                        }
+                    }
+                    if (costInput) costInput.disabled = false;
+                    if (metaBox) {
+                        metaBox.innerHTML = `<div class="notification is-success is-light py-2 px-3 mb-0 is-size-7">Material <strong>${mat.label}</strong> cadastrado e vinculado! Solicitado: <strong>${row.dataset.poRequested}</strong> · Restante: <strong>${row.dataset.poRemaining} ${mat.unit}</strong></div>`;
+                    }
+                    bindRow(row);
+                    updateTotals();
+                    closeQuickModal();
+                } catch (e) {
+                    console.error(e);
+                }
+            });
+        }
+
+        function syncEntryTypeUI() {
+            const type = entryTypeSelect?.value || 'PURCHASE';
+            const requiresNfAndCost = type === 'PURCHASE' || type === 'BY_ORDER';
+            const isLoan = type === 'LOAN';
+            const isByOrder = type === 'BY_ORDER';
+            const hasLinkedLoan = isLoan && Boolean(sourceLoanSelect?.value);
+
+            if (fieldSourceLoan) fieldSourceLoan.classList.toggle('is-hidden', !isLoan);
+            if (fieldPurchaseOrder) fieldPurchaseOrder.classList.toggle('is-hidden', !isByOrder);
+            if (!isLoan && sourceLoanSelect) sourceLoanSelect.value = '';
+            if (!isByOrder && purchaseOrderSelect) purchaseOrderSelect.value = '';
+            if (!isLoan && !isByOrder && loanInfoBanner) loanInfoBanner.classList.add('is-hidden');
+
+            if (supplierLabelText) {
+                if (type === 'DONATION') supplierLabelText.textContent = 'Fornecedor / Doador';
+                else if (type === 'LOAN') supplierLabelText.textContent = 'Fornecedor / Parceiro';
+                else supplierLabelText.textContent = 'Fornecedor';
+            }
+            if (supplierReqMark) {
+                supplierReqMark.classList.toggle('is-hidden', hasLinkedLoan);
+            }
+
+            document.querySelectorAll('.js-nf-req-mark, .js-cost-req-mark').forEach((el) => {
+                el.classList.toggle('is-hidden', !requiresNfAndCost);
+            });
+        }
+
+        async function loadSelectedPurchaseOrder() {
+            syncEntryTypeUI();
+            const poId = purchaseOrderSelect?.value;
+            if (!poId) {
+                if (loanInfoBanner) loanInfoBanner.classList.add('is-hidden');
+                return;
+            }
+            const url = poApiPattern.replace('/0/', `/${poId}/`);
+            try {
+                const resp = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                if (!resp.ok) return;
+                const data = await resp.json();
+
+                if (data.supplier_id && supplierSelect) {
+                    supplierSelect.value = String(data.supplier_id);
+                }
+                if (loanInfoBanner && loanInfoText) {
+                    loanInfoText.textContent = `Recebimento vinculado ao Pedido de Compra #${data.id} (${data.supplier_name}). Ajuste a quantidade recebida em cada item ou remova itens não entregues nesta NF.`;
+                    loanInfoBanner.classList.remove('is-hidden');
+                }
+
+                if (data.items && data.items.length > 0) {
+                    container.innerHTML = '';
+                    totalFormsInput.value = '0';
+                    data.items.forEach((item, idx) => {
+                        const html = template.innerHTML.replaceAll('__prefix__', String(idx));
+                        const wrapper = document.createElement('div');
+                        wrapper.innerHTML = html.trim();
+                        const newRow = wrapper.firstElementChild;
+                        container.appendChild(newRow);
+                        totalFormsInput.value = String(idx + 1);
+
+                        newRow.dataset.poRequested = item.requested_quantity;
+                        newRow.dataset.poRemaining = item.remaining_quantity;
+
+                        const poItemInput = newRow.querySelector('input[name$="-purchase_order_item"]');
+                        const matInput = newRow.querySelector('input[name$="-material"]');
+                        const qtyInput = newRow.querySelector('input[name$="-quantity"]');
+                        const costInput = newRow.querySelector('input[name$="-unit_cost"]');
+                        const metaBox = newRow.querySelector('.po-item-meta');
+
+                        if (poItemInput) poItemInput.value = String(item.po_item_id);
+
+                        if (item.is_unregistered) {
+                            if (qtyInput) {
+                                qtyInput.value = '';
+                                qtyInput.disabled = true;
+                            }
+                            if (costInput) costInput.disabled = true;
+                            if (metaBox) {
+                                metaBox.classList.remove('is-hidden');
+                                metaBox.innerHTML = `
+                                    <div class="notification is-warning is-light py-2 px-3 mb-0 is-flex is-justify-content-space-between is-align-items-center">
+                                        <span class="is-size-7">
+                                            <strong>Item não cadastrado:</strong> "${item.custom_description}" · Solicitado: <strong>${item.requested_quantity}</strong> · Restante: <strong>${item.remaining_quantity}</strong>
+                                        </span>
+                                        <button type="button" class="button is-warning is-small js-open-quick-mat">
+                                            + Cadastrar material
+                                        </button>
+                                    </div>
+                                `;
+                                const btn = metaBox.querySelector('.js-open-quick-mat');
+                                if (btn) {
+                                    btn.addEventListener('click', () =>
+                                        openQuickModal(newRow, item.po_item_id, item.custom_description)
+                                    );
+                                }
+                            }
+                        } else if (item.material) {
+                            selectedMap[String(item.material.id)] = item.material;
+                            if (matInput) matInput.value = String(item.material.id);
+                            const entryUnitInput = newRow.querySelector('input[name$="-entry_unit"]');
+                            const factorInput = newRow.querySelector('input[name$="-conversion_factor"]');
+                            if (entryUnitInput && item.suggested_unit_id) {
+                                entryUnitInput.value = String(item.suggested_unit_id);
+                            }
+                            if (factorInput && item.suggested_factor) {
+                                factorInput.value = String(item.suggested_factor);
+                            }
+                            if (qtyInput) qtyInput.value = item.suggested_quantity || item.remaining_quantity;
+                            if (metaBox) {
+                                metaBox.classList.remove('is-hidden');
+                                metaBox.innerHTML = `<div class="is-size-7 has-text-grey">Pedido #${data.id} · Solicitado: <strong>${item.requested_quantity} ${item.material.unit}</strong> · Restante: <strong class="has-text-link">${item.remaining_quantity} ${item.material.unit}</strong></div>`;
+                            }
+                        }
+                        bindRow(newRow);
+                    });
+                    syncEntryTypeUI();
+                    updateTotals();
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        if (purchaseOrderSelect) {
+            purchaseOrderSelect.addEventListener('change', loadSelectedPurchaseOrder);
+        }
+
+        if (entryTypeSelect) {
+            entryTypeSelect.addEventListener('change', syncEntryTypeUI);
+        }
+
+        async function loadSelectedLoan() {
+            syncEntryTypeUI();
+            const loanId = sourceLoanSelect?.value;
+            if (!loanId) {
+                if (loanInfoBanner) loanInfoBanner.classList.add('is-hidden');
+                return;
+            }
+            const url = loanApiPattern.replace('/0/', `/${loanId}/`);
+            try {
+                const resp = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+                if (!resp.ok) return;
+                const data = await resp.json();
+
+                if (data.supplier_id && supplierSelect) {
+                    supplierSelect.value = String(data.supplier_id);
+                }
+                if (data.source_warehouse_id && destWarehouseSelect && !destWarehouseSelect.value) {
+                    destWarehouseSelect.value = String(data.source_warehouse_id);
+                }
+
+                if (loanInfoBanner && loanInfoText) {
+                    const who = data.supplier_name || data.collaborator_name || '—';
+                    loanInfoText.textContent = `Devolução vinculada ao Empréstimo #${data.id} (${who}). Os custos unitários da saída original serão preservados automaticamente no CMP.`;
+                    loanInfoBanner.classList.remove('is-hidden');
+                }
+
+                if (data.items && data.items.length > 0) {
+                    container.innerHTML = '';
+                    totalFormsInput.value = '0';
+                    data.items.forEach((item, idx) => {
+                        selectedMap[String(item.material.id)] = item.material;
+                        const html = template.innerHTML.replaceAll('__prefix__', String(idx));
+                        const wrapper = document.createElement('div');
+                        wrapper.innerHTML = html.trim();
+                        const newRow = wrapper.firstElementChild;
+                        container.appendChild(newRow);
+                        totalFormsInput.value = String(idx + 1);
+
+                        const matInput = newRow.querySelector('input[name$="-material"]');
+                        const qtyInput = newRow.querySelector('input[name$="-quantity"]');
+                        const costInput = newRow.querySelector('input[name$="-unit_cost"]');
+                        const batchInput = newRow.querySelector('input[name$="-batch_number"]');
+                        const expInput = newRow.querySelector('input[name$="-expiration_date"]');
+
+                        if (matInput) matInput.value = String(item.material.id);
+                        if (qtyInput) qtyInput.value = item.remaining;
+                        if (costInput) costInput.value = item.original_unit_cost;
+                        if (batchInput) batchInput.value = item.batch_number || '';
+                        if (expInput) expInput.value = item.expiration_date || '';
+
+                        bindRow(newRow);
+                    });
+                    syncEntryTypeUI();
+                    updateTotals();
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        if (sourceLoanSelect) {
+            sourceLoanSelect.addEventListener('change', loadSelectedLoan);
+        }
+
+        const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+        const numFmt = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 });
+
+        function updateTotals() {
+            let productsTotal = 0;
+            container.querySelectorAll('.item-row:not(.is-hidden)').forEach((row) => {
+                const qty = parseFloat(row.querySelector('input[name$="-quantity"]')?.value || '0') || 0;
+                const cost = parseFloat(row.querySelector('input[name$="-unit_cost"]')?.value || '0') || 0;
+                const factor = parseFloat(row.querySelector('input[name$="-conversion_factor"]')?.value || '1') || 1;
+                const baseUnit = row.dataset.baseUnit || '';
+                const subtotal = qty * cost;
+                productsTotal += subtotal;
+                const subtotalEl = row.querySelector('.item-subtotal');
+                if (subtotalEl) subtotalEl.textContent = `Subtotal: ${brl.format(subtotal)}`;
+
+                const previewEl = row.querySelector('.item-conversion-preview');
+                if (previewEl) {
+                    if (factor > 0 && factor !== 1 && qty > 0 && baseUnit) {
+                        const baseQty = qty * factor;
+                        const baseCost = cost / factor;
+                        previewEl.textContent = `→ Estoque: ${numFmt.format(baseQty)} ${baseUnit} · ${brl.format(baseCost)} / ${baseUnit}`;
+                    } else if (factor > 0 && factor !== 1 && baseUnit) {
+                        previewEl.textContent = `Conversão ativa: × ${numFmt.format(factor)} ${baseUnit}`;
+                    } else {
+                        previewEl.textContent = '';
+                    }
+                }
+            });
+
+            const freight = parseFloat(freightInput?.value || '0') || 0;
+            const discount = parseFloat(discountInput?.value || '0') || 0;
+            const invoiceTotal = productsTotal + freight - discount;
+
+            if (productsTotalEl) productsTotalEl.value = brl.format(productsTotal);
+            if (invoiceTotalEl) {
+                invoiceTotalEl.value = brl.format(invoiceTotal);
+                invoiceTotalEl.classList.toggle('has-text-danger', invoiceTotal < 0);
+            }
+        }
+
+        function bindRow(row) {
+            const qtyInput = row.querySelector('input[name$="-quantity"]');
+            const costInput = row.querySelector('input[name$="-unit_cost"]');
+            const batchWrapper = row.querySelector('.item-batch-wrapper');
+            const expirationWrapper = row.querySelector('.item-expiration-wrapper');
+            const batchInput = row.querySelector('input[name$="-batch_number"]');
+            const expirationInput = row.querySelector('input[name$="-expiration_date"]');
+            const unitLabel = row.querySelector('.item-unit-label');
+            const infoHelp = row.querySelector('.item-info-help');
+            const removeBtn = row.querySelector('.remove-item-btn');
+            const deleteCheckbox = row.querySelector('input[name$="-DELETE"]');
+            const convWrapper = row.querySelector('.item-conversion-wrapper');
+            const convSelect = row.querySelector('.js-conversion-select');
+            const entryUnitInput = row.querySelector('input[name$="-entry_unit"]');
+            const factorInput = row.querySelector('input[name$="-conversion_factor"]');
+            const baseUnitLabel = row.querySelector('.js-base-unit-label');
+
+            function applySelectedConversion(preserveExistingFactor = false) {
+                if (!convSelect) return;
+                const opt = convSelect.options[convSelect.selectedIndex];
+                if (!opt) return;
+                const unitId = opt.dataset.unitId || '';
+                const unitCode = opt.dataset.unitCode || '';
+                const optFactor = opt.dataset.factor || '1';
+                const isBase = opt.value === 'BASE';
+
+                if (entryUnitInput) entryUnitInput.value = unitId;
+                if (unitLabel && unitCode) unitLabel.textContent = `(${unitCode})`;
+                if (factorInput) {
+                    if (!preserveExistingFactor) {
+                        factorInput.value = optFactor;
+                    }
+                    factorInput.readOnly = isBase;
+                }
+                updateTotals();
+            }
+
+            if (convSelect) {
+                convSelect.addEventListener('change', () => applySelectedConversion(false));
+            }
+            if (factorInput) {
+                factorInput.addEventListener('input', updateTotals);
+            }
+
+            window.initMaterialAutocomplete({
+                row,
+                searchUrl,
+                selectedMap,
+                onSelect: (material) => {
+                    if (!material) {
+                        row.dataset.baseUnit = '';
+                        batchWrapper.classList.add('is-hidden');
+                        expirationWrapper.classList.add('is-hidden');
+                        if (convWrapper) convWrapper.classList.add('is-hidden');
+                        if (entryUnitInput) entryUnitInput.value = '';
+                        if (factorInput) {
+                            factorInput.value = '1';
+                            factorInput.readOnly = true;
+                        }
+                        if (unitLabel) unitLabel.textContent = '';
+                        if (infoHelp) infoHelp.textContent = '';
+                        updateTotals();
+                        return;
+                    }
+
+                    row.dataset.baseUnit = material.unit;
+                    if (baseUnitLabel) baseUnitLabel.textContent = material.unit;
+                    if (unitLabel) unitLabel.textContent = `(${material.unit})`;
+                    batchWrapper.classList.toggle('is-hidden', !material.track_batch);
+                    expirationWrapper.classList.toggle('is-hidden', !material.track_expiration);
+                    if (!material.track_batch && batchInput) batchInput.value = '';
+                    if (!material.track_expiration && expirationInput) expirationInput.value = '';
+
+                    const conversions = material.conversions || [];
+                    if (convWrapper && convSelect && conversions.length > 0) {
+                        const existingUnitId = entryUnitInput ? entryUnitInput.value : '';
+                        const existingFactor = factorInput ? factorInput.value : '';
+                        convSelect.innerHTML = '';
+
+                        const baseOpt = document.createElement('option');
+                        baseOpt.value = 'BASE';
+                        baseOpt.textContent = `Unidade base (${material.unit}) — fator 1`;
+                        baseOpt.dataset.unitId = String(material.unit_id || '');
+                        baseOpt.dataset.unitCode = material.unit;
+                        baseOpt.dataset.factor = '1';
+                        convSelect.appendChild(baseOpt);
+
+                        let defaultIdx = 0;
+                        let matchedIdx = -1;
+                        conversions.forEach((c, idx) => {
+                            const opt = document.createElement('option');
+                            opt.value = String(c.id);
+                            opt.textContent = c.label;
+                            opt.dataset.unitId = String(c.unit_id);
+                            opt.dataset.unitCode = c.unit_code;
+                            opt.dataset.factor = String(c.factor);
+                            convSelect.appendChild(opt);
+                            if (c.is_default) defaultIdx = idx + 1;
+                            if (existingUnitId && String(c.unit_id) === String(existingUnitId) && existingFactor && Number(existingFactor) === Number(c.factor)) {
+                                matchedIdx = idx + 1;
+                            }
+                        });
+
+                        if (matchedIdx >= 0) {
+                            convSelect.selectedIndex = matchedIdx;
+                            applySelectedConversion(true);
+                        } else if (existingUnitId && String(existingUnitId) === String(material.unit_id) && (!existingFactor || Number(existingFactor) === 1)) {
+                            convSelect.selectedIndex = 0;
+                            applySelectedConversion(false);
+                        } else {
+                            convSelect.selectedIndex = defaultIdx;
+                            applySelectedConversion(false);
+                        }
+                        convWrapper.classList.remove('is-hidden');
+                    } else {
+                        if (convWrapper) convWrapper.classList.add('is-hidden');
+                        if (entryUnitInput) entryUnitInput.value = String(material.unit_id || '');
+                        if (factorInput) {
+                            factorInput.value = '1';
+                            factorInput.readOnly = true;
+                        }
+                    }
+
+                    const notes = [
+                        material.category,
+                        `CMP atual: ${brl.format(parseFloat(material.average_cost || '0'))} / ${material.unit}`,
+                    ];
+                    if (material.track_batch) notes.push('lote');
+                    if (material.track_expiration) notes.push('validade');
+                    if (infoHelp) infoHelp.textContent = notes.join(' · ');
+                    updateTotals();
+                },
+            });
+
+            if (qtyInput) qtyInput.addEventListener('input', updateTotals);
+            if (costInput) costInput.addEventListener('input', updateTotals);
+
+            if (removeBtn) {
+                removeBtn.addEventListener('click', () => {
+                    const visibleRows = container.querySelectorAll('.item-row:not(.is-hidden)');
+                    if (visibleRows.length <= 1) return;
+                    if (deleteCheckbox) deleteCheckbox.checked = true;
+                    row.classList.add('is-hidden');
+                    updateTotals();
+                });
+            }
+        }
+
+        container.querySelectorAll('.item-row').forEach(bindRow);
+        if (freightInput) freightInput.addEventListener('input', updateTotals);
+        if (discountInput) discountInput.addEventListener('input', updateTotals);
+        syncEntryTypeUI();
+        if (entryTypeSelect?.value === 'BY_ORDER' && purchaseOrderSelect?.value && !container.querySelector('input[name$="-material"]')?.value) {
+            loadSelectedPurchaseOrder();
+        }
+        updateTotals();
+
+        addBtn.addEventListener('click', () => {
+            const formIndex = Number(totalFormsInput.value);
+            const html = template.innerHTML.replaceAll('__prefix__', String(formIndex));
+            const wrapper = document.createElement('div');
+            wrapper.innerHTML = html.trim();
+            const newRow = wrapper.firstElementChild;
+            container.appendChild(newRow);
+            totalFormsInput.value = String(formIndex + 1);
+            bindRow(newRow);
+            updateTotals();
+        });
+    });
+</script>
+{% endblock %}

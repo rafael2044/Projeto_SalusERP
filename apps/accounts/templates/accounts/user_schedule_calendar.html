@@ -1,0 +1,391 @@
+{% extends 'base.html' %}
+
+{% block title %}Escala de Acesso · {{ target_user.username }} · SalusERP{% endblock %}
+
+{% block content %}
+<div class="level mb-4">
+    <div class="level-left">
+        <div>
+            <h1 class="title is-3 mb-1">Escala de Acesso (Calendário)</h1>
+            <p class="subtitle is-6 has-text-grey">
+                Usuário: <strong>{{ target_user.get_full_name|default:target_user.username }}</strong> (@{{ target_user.username }})
+                {% if target_user.is_superuser %}
+                    <span class="tag is-link is-light ml-2">Admin (acesso irrestrito)</span>
+                {% endif %}
+            </p>
+        </div>
+    </div>
+    <div class="level-right">
+        <div class="buttons">
+            <a href="{% url 'accounts:schedule_export' %}?user={{ target_user.pk }}&year={{ year }}&month={{ month }}" class="button is-success is-light">
+                Exportar CSV ({{ month_name }})
+            </a>
+            <a href="{% url 'accounts:schedule_import' %}" class="button is-info is-light">
+                Importar CSV
+            </a>
+            <a href="{% url 'accounts:user_update' target_user.pk %}" class="button is-light">Editar usuário</a>
+            <a href="{% url 'accounts:user_list' %}" class="button is-light">Voltar aos usuários</a>
+        </div>
+    </div>
+</div>
+
+{% if target_user.is_superuser %}
+    <div class="notification is-info is-light is-size-7 mb-4">
+        Este usuário é <strong>Administrador geral</strong> e possui acesso irrestrito (proteção contra auto-bloqueio). A escala cadastrada aqui só passará a restringir o acesso caso ele deixe de ser administrador geral.
+    </div>
+{% endif %}
+
+<div class="notification is-light is-size-7 py-2 px-4 mb-4 is-flex is-justify-content-space-between is-align-items-center is-flex-wrap-wrap" style="gap: 0.5rem;">
+    <span id="schedule-global-status">
+        {% if total_schedules > 0 %}
+            <strong>Escala ativa:</strong> {{ total_schedules }} turno(s) cadastrado(s). O usuário só poderá acessar o sistema nas datas e horários marcados no calendário.
+        {% else %}
+            <strong>Acesso livre:</strong> nenhuma escala cadastrada. Selecione os dias no calendário e aplique os horários para ativar a restrição.
+        {% endif %}
+    </span>
+    <button type="button" class="button is-danger is-light is-small" id="btn-clear-all-schedule">
+        Limpar toda a escala (acesso livre)
+    </button>
+</div>
+
+<div class="columns is-multiline">
+    {# Calendário Mensal (8 colunas) #}
+    <div class="column is-12-tablet is-8-desktop">
+        <div class="box p-4">
+            <div class="level is-mobile mb-3">
+                <div class="level-left">
+                    <a href="?year={{ prev_year }}&month={{ prev_month }}" class="button is-light is-small">
+                        ← Anterior
+                    </a>
+                </div>
+                <div class="level-item">
+                    <h2 class="title is-5 mb-0">{{ month_name }} de {{ year }}</h2>
+                </div>
+                <div class="level-right">
+                    <div class="buttons are-small">
+                        <a href="{% url 'accounts:user_schedule' target_user.pk %}" class="button is-light">Hoje</a>
+                        <a href="?year={{ next_year }}&month={{ next_month }}" class="button is-light">
+                            Próximo →
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            {# Atalhos de seleção de dias do mês #}
+            <div class="buttons are-small mb-3">
+                <button type="button" class="button is-info is-light" id="sel-weekdays">Selecionar Seg–Sex</button>
+                <button type="button" class="button is-info is-light" id="sel-all-month">Todos do mês</button>
+                <button type="button" class="button is-light" id="sel-odd">Dias ímpares (12×36)</button>
+                <button type="button" class="button is-light" id="sel-even">Dias pares (12×36)</button>
+                <button type="button" class="button is-light" id="sel-clear">Limpar seleção</button>
+            </div>
+
+            <div class="schedule-cal-grid schedule-cal-weekdays">
+                <div>Seg</div>
+                <div>Ter</div>
+                <div>Qua</div>
+                <div>Qui</div>
+                <div>Sex</div>
+                <div>Sáb</div>
+                <div>Dom</div>
+            </div>
+
+            <div class="schedule-cal-grid" id="calendar-days-grid">
+                {% for week in weeks %}
+                    {% for cell in week %}
+                        <div
+                            class="schedule-cal-cell {% if not cell.in_month %}is-outside{% endif %} {% if cell.is_today %}is-today{% endif %}"
+                            data-date="{{ cell.iso }}"
+                            data-day="{{ cell.day }}"
+                            data-weekday="{{ cell.weekday }}"
+                            data-in-month="{% if cell.in_month %}1{% else %}0{% endif %}"
+                        >
+                            <div class="schedule-cal-day-header">
+                                <span class="schedule-cal-day-num">{{ cell.day }}</span>
+                                {% if cell.is_today %}<span class="tag is-link is-light is-small" style="height: 1.25em; font-size: 0.62rem;">Hoje</span>{% endif %}
+                            </div>
+                            <div class="schedule-cal-slots" data-slots-for="{{ cell.iso }}"></div>
+                        </div>
+                    {% endfor %}
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    {# Painel de Turnos para Aplicar aos Dias Selecionados (4 colunas) #}
+    <div class="column is-12-tablet is-4-desktop">
+        <div class="box p-4">
+            <h3 class="title is-6 mb-1">Horários para os Dias Selecionados</h3>
+            <p class="is-size-7 has-text-grey mb-3">
+                Clique nos dias do calendário para selecionar.
+                <strong id="selected-days-counter" class="has-text-link">0 dia(s) selecionado(s)</strong>.
+            </p>
+
+            <div id="schedule-feedback" class="notification is-size-7 py-2 px-3 mb-3 is-hidden"></div>
+
+            <p class="label is-small mb-2">Modelos rápidos de turno:</p>
+            <div class="buttons are-small mb-3">
+                <button type="button" class="button is-link is-light js-slot-preset" data-preset="comercial">
+                    Comercial (07–12 / 14–18)
+                </button>
+                <button type="button" class="button is-info is-light js-slot-preset" data-preset="diurno">
+                    Plantão Diurno (07–19)
+                </button>
+                <button type="button" class="button is-dark is-light js-slot-preset" data-preset="noturno">
+                    Plantão Noturno (19–07)
+                </button>
+                <button type="button" class="button is-light js-slot-preset" data-preset="24h">
+                    24h (00:00–23:59)
+                </button>
+            </div>
+
+            <div class="is-flex is-justify-content-space-between is-align-items-center mb-2">
+                <span class="label is-small mb-0">Faixas de horário</span>
+                <button type="button" class="button is-small is-light" id="btn-add-slot-row">+ Faixa</button>
+            </div>
+
+            <div id="slot-rows-container" class="mb-3"></div>
+
+            <label class="checkbox is-size-7 mb-3 is-block">
+                <input type="checkbox" id="chk-replace-existing" checked>
+                <span class="ml-1">Substituir horários já existentes nos dias selecionados</span>
+            </label>
+
+            <p class="is-size-7 has-text-grey mb-3">
+                Dica: para plantão noturno, informe início maior que fim (ex.: <strong>19:00</strong> até <strong>07:00</strong>).
+            </p>
+
+            <div class="buttons">
+                <button type="button" class="button is-link is-fullwidth" id="btn-apply-slots">
+                    Aplicar aos dias selecionados
+                </button>
+                <button type="button" class="button is-danger is-light is-fullwidth is-small" id="btn-clear-selected-days">
+                    Remover horários dos dias selecionados
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% csrf_token %}
+{{ month_schedules|json_script:"month-schedules-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const apiUrl = "{% url 'accounts:user_schedule' target_user.pk %}";
+    const year = {{ year }};
+    const month = {{ month }};
+    const csrfToken = document.querySelector('input[name="csrfmiddlewaretoken"]')?.value || '';
+
+    let monthSchedules = JSON.parse(document.getElementById('month-schedules-data').textContent || '{}');
+    const selectedDates = new Set();
+
+    const cells = document.querySelectorAll('.schedule-cal-cell[data-in-month="1"]');
+    const counterEl = document.getElementById('selected-days-counter');
+    const feedbackEl = document.getElementById('schedule-feedback');
+    const globalStatusEl = document.getElementById('schedule-global-status');
+    const slotContainer = document.getElementById('slot-rows-container');
+
+    function showFeedback(message, isError = false) {
+        feedbackEl.textContent = message;
+        feedbackEl.className = `notification is-size-7 py-2 px-3 mb-3 ${isError ? 'is-danger' : 'is-success'} is-light`;
+        feedbackEl.classList.remove('is-hidden');
+    }
+
+    function updateGlobalStatus(total) {
+        if (!globalStatusEl) return;
+        if (total > 0) {
+            globalStatusEl.innerHTML = `<strong>Escala ativa:</strong> ${total} turno(s) cadastrado(s). O usuário só poderá acessar o sistema nas datas e horários marcados no calendário.`;
+        } else {
+            globalStatusEl.innerHTML = '<strong>Acesso livre:</strong> nenhuma escala cadastrada. Selecione os dias no calendário e aplique os horários para ativar a restrição.';
+        }
+    }
+
+    function updateSelectionUI() {
+        cells.forEach((cell) => {
+            cell.classList.toggle('is-selected', selectedDates.has(cell.dataset.date));
+        });
+        if (counterEl) {
+            counterEl.textContent = `${selectedDates.size} dia(s) selecionado(s)`;
+        }
+    }
+
+    function renderAllSlots() {
+        document.querySelectorAll('.schedule-cal-slots').forEach((box) => {
+            const iso = box.dataset.slotsFor;
+            const slots = monthSchedules[iso] || [];
+            box.innerHTML = '';
+            slots.forEach((s) => {
+                const pill = document.createElement('div');
+                pill.className = 'schedule-slot-pill' + (s.is_overnight ? ' is-overnight' : '');
+                pill.title = s.notes || (s.is_overnight ? 'Turno noturno (vira a meia-noite)' : '');
+                pill.innerHTML = `<span>${s.start_time}–${s.end_time}</span><button type="button" class="schedule-slot-del" title="Remover turno" data-slot-id="${s.id}">×</button>`;
+                box.appendChild(pill);
+            });
+        });
+
+        document.querySelectorAll('.schedule-slot-del').forEach((btn) => {
+            btn.addEventListener('click', async (e) => {
+                e.stopPropagation();
+                await sendAction({ action: 'delete_slot', slot_id: Number(btn.dataset.slotId) }, 'Turno removido.');
+            });
+        });
+    }
+
+    function addSlotRow(start = '07:00', end = '12:00', notes = '') {
+        const row = document.createElement('div');
+        row.className = 'box is-shadowless p-2 mb-2 item-row';
+        row.style.border = '1px solid #e5e7eb';
+        row.innerHTML = `
+            <div class="columns is-mobile is-variable is-1 is-vcentered mb-1">
+                <div class="column">
+                    <input type="time" class="input is-small js-slot-start" value="${start}">
+                </div>
+                <div class="column is-narrow is-size-7 has-text-grey">às</div>
+                <div class="column">
+                    <input type="time" class="input is-small js-slot-end" value="${end}">
+                </div>
+                <div class="column is-narrow">
+                    <button type="button" class="delete is-small js-remove-slot-row" aria-label="Remover"></button>
+                </div>
+            </div>
+            <input type="text" class="input is-small js-slot-notes" value="${notes}" placeholder="Turno / obs. (opcional)">
+        `;
+        row.querySelector('.js-remove-slot-row').addEventListener('click', () => {
+            if (slotContainer.children.length > 1) row.remove();
+        });
+        slotContainer.appendChild(row);
+    }
+
+    function setPresetSlots(list) {
+        slotContainer.innerHTML = '';
+        list.forEach(([s, e, n]) => addSlotRow(s, e, n));
+    }
+
+    // Inicia com horário comercial pronto
+    setPresetSlots([
+        ['07:00', '12:00', 'Manhã'],
+        ['14:00', '18:00', 'Tarde'],
+    ]);
+
+    document.querySelectorAll('.js-slot-preset').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const p = btn.dataset.preset;
+            if (p === 'comercial') setPresetSlots([['07:00', '12:00', 'Manhã'], ['14:00', '18:00', 'Tarde']]);
+            else if (p === 'diurno') setPresetSlots([['07:00', '19:00', 'Plantão Diurno']]);
+            else if (p === 'noturno') setPresetSlots([['19:00', '07:00', 'Plantão Noturno']]);
+            else if (p === '24h') setPresetSlots([['00:00', '23:59', '24h']]);
+        });
+    });
+
+    document.getElementById('btn-add-slot-row').addEventListener('click', () => addSlotRow('08:00', '17:00', ''));
+
+    // Seleção de dias clicando nas células
+    cells.forEach((cell) => {
+        cell.addEventListener('click', () => {
+            const iso = cell.dataset.date;
+            if (selectedDates.has(iso)) selectedDates.delete(iso);
+            else selectedDates.add(iso);
+            updateSelectionUI();
+        });
+    });
+
+    document.getElementById('sel-weekdays').addEventListener('click', () => {
+        selectedDates.clear();
+        cells.forEach((c) => { if (Number(c.dataset.weekday) <= 4) selectedDates.add(c.dataset.date); });
+        updateSelectionUI();
+    });
+    document.getElementById('sel-all-month').addEventListener('click', () => {
+        selectedDates.clear();
+        cells.forEach((c) => selectedDates.add(c.dataset.date));
+        updateSelectionUI();
+    });
+    document.getElementById('sel-odd').addEventListener('click', () => {
+        selectedDates.clear();
+        cells.forEach((c) => { if (Number(c.dataset.day) % 2 === 1) selectedDates.add(c.dataset.date); });
+        updateSelectionUI();
+    });
+    document.getElementById('sel-even').addEventListener('click', () => {
+        selectedDates.clear();
+        cells.forEach((c) => { if (Number(c.dataset.day) % 2 === 0) selectedDates.add(c.dataset.date); });
+        updateSelectionUI();
+    });
+    document.getElementById('sel-clear').addEventListener('click', () => {
+        selectedDates.clear();
+        updateSelectionUI();
+    });
+
+    async function sendAction(bodyObj, successMsg) {
+        try {
+            const resp = await fetch(apiUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken,
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: JSON.stringify({ ...bodyObj, year, month }),
+            });
+            const data = await resp.json();
+            if (!resp.ok) {
+                showFeedback(data.error || 'Erro ao atualizar escala.', true);
+                return;
+            }
+            monthSchedules = data.month_schedules || {};
+            renderAllSlots();
+            updateGlobalStatus(data.total_schedules || 0);
+            showFeedback(successMsg, false);
+        } catch (_) {
+            showFeedback('Erro de comunicação com o servidor.', true);
+        }
+    }
+
+    document.getElementById('btn-apply-slots').addEventListener('click', async () => {
+        if (selectedDates.size === 0) {
+            showFeedback('Selecione pelo menos um dia no calendário.', true);
+            return;
+        }
+        const slots = Array.from(slotContainer.children).map((row) => ({
+            start_time: row.querySelector('.js-slot-start')?.value || '',
+            end_time: row.querySelector('.js-slot-end')?.value || '',
+            notes: row.querySelector('.js-slot-notes')?.value || '',
+        })).filter((s) => s.start_time && s.end_time);
+
+        if (slots.length === 0) {
+            showFeedback('Preencha pelo menos uma faixa de horário.', true);
+            return;
+        }
+        await sendAction(
+            {
+                action: 'apply',
+                dates: Array.from(selectedDates),
+                slots,
+                replace: document.getElementById('chk-replace-existing')?.checked ?? true,
+            },
+            `Horários aplicados a ${selectedDates.size} dia(s) com sucesso.`
+        );
+    });
+
+    document.getElementById('btn-clear-selected-days').addEventListener('click', async () => {
+        if (selectedDates.size === 0) {
+            showFeedback('Selecione pelo menos um dia no calendário.', true);
+            return;
+        }
+        await sendAction(
+            { action: 'clear_dates', dates: Array.from(selectedDates) },
+            `Horários removidos de ${selectedDates.size} dia(s).`
+        );
+    });
+
+    document.getElementById('btn-clear-all-schedule').addEventListener('click', async () => {
+        if (!confirm('Remover toda a escala cadastrada deste usuário e deixá-lo com acesso livre?')) return;
+        await sendAction({ action: 'clear_all' }, 'Toda a escala foi limpa. O usuário está com acesso livre.');
+    });
+
+    renderAllSlots();
+    updateSelectionUI();
+});
+</script>
+{% endblock %}

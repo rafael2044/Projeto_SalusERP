@@ -1,0 +1,394 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Novo Pedido de Compra · SalusERP{% endblock %}
+
+{% block content %}
+<div class="columns is-centered">
+    <div class="column is-12-tablet is-10-desktop">
+        <div class="level mb-5">
+            <div class="level-left">
+                <div>
+                    <h1 class="title is-3 mb-1">Novo Pedido de Compra</h1>
+                    <p class="subtitle is-6 has-text-grey">
+                        Solicite materiais já cadastrados ou informe a descrição de itens novos ainda não cadastrados.
+                    </p>
+                </div>
+            </div>
+            <div class="level-right">
+                <a href="{% url 'inventory:purchase_order_list' %}" class="button is-light">Voltar</a>
+            </div>
+        </div>
+
+        {% include 'inventory/_inventory_lock_banner.html' %}
+
+        <form method="post" novalidate
+              data-confirm-title="Confirmar Pedido de Compra"
+              data-confirm-message="Deseja confirmar a emissão deste pedido de compra para o fornecedor selecionado?"
+              data-confirm-button="Sim, emitir pedido de compra"
+              data-confirm-btn-class="is-link">
+            {% csrf_token %}
+
+            {% if form.non_field_errors or formset.non_form_errors %}
+                <div class="notification is-danger is-light is-size-7 mb-4">
+                    {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+                    {% for error in formset.non_form_errors %}<p>{{ error }}</p>{% endfor %}
+                </div>
+            {% endif %}
+
+            <div class="box p-5 mb-5">
+                <h2 class="title is-5 mb-4">Dados do Pedido</h2>
+                <div class="columns is-multiline">
+                    <div class="column is-12-mobile is-8-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.supplier.id_for_label }}">
+                                {{ form.supplier.label }} <span class="has-text-danger">*</span>
+                            </label>
+                            <div class="control">
+                                <div class="select is-fullwidth">{{ form.supplier }}</div>
+                            </div>
+                            {% if perms.suppliers.add_supplier %}
+                                <p class="help has-text-grey">
+                                    Não encontrou?
+                                    <a href="#" data-quick-modal="qm-supplier" data-target-select="{{ form.supplier.id_for_label }}">+ Cadastrar fornecedor</a>
+                                </p>
+                            {% endif %}
+                            {% for error in form.supplier.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+                    <div class="column is-12-mobile is-4-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.issue_date.id_for_label }}">
+                                {{ form.issue_date.label }} <span class="has-text-danger">*</span>
+                            </label>
+                            <div class="control">{{ form.issue_date }}</div>
+                            {% for error in form.issue_date.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+                    <div class="column is-12">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.notes.id_for_label }}">{{ form.notes.label }}</label>
+                            <div class="control">{{ form.notes }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="box p-5">
+                <div class="level mb-4">
+                    <div class="level-left">
+                        <div>
+                            <h2 class="title is-5 mb-1">Itens do Pedido</h2>
+                            <p class="is-size-7 has-text-grey">Busque um material cadastrado ou marque "Item não cadastrado" para digitar livremente.</p>
+                        </div>
+                    </div>
+                    <div class="level-right">
+                        <button type="button" id="add-po-item-btn" class="button is-link is-light is-small">
+                            + Adicionar item
+                        </button>
+                    </div>
+                </div>
+
+                {{ formset.management_form }}
+
+                <div id="po-items-container">
+                    {% for item_form in formset %}
+                        <div class="box is-shadowless mb-3 p-4 po-item-row" style="border: 1px solid #e5e7eb; background-color: #fcfcfd;">
+                            <div class="is-hidden">{{ item_form.DELETE }}</div>
+                            <div class="columns is-multiline is-vcentered is-variable is-2">
+                                <div class="column is-12-tablet is-7-desktop">
+                                    <div class="is-flex is-justify-content-space-between is-align-items-center mb-1">
+                                        <label class="label is-small mb-0">Item <span class="has-text-danger">*</span></label>
+                                        <label class="checkbox is-size-7 has-text-grey">
+                                            <input type="checkbox" class="js-unregistered-toggle" {% if item_form.custom_description.value %}checked{% endif %}>
+                                            <span class="ml-1">Item ainda não cadastrado</span>
+                                        </label>
+                                    </div>
+                                    <div class="js-registered-wrap {% if item_form.custom_description.value %}is-hidden{% endif %}">
+                                        {% include 'inventory/_material_search_field.html' with field=item_form.material %}
+                                    </div>
+                                    <div class="js-unregistered-wrap {% if not item_form.custom_description.value %}is-hidden{% endif %}">
+                                        {{ item_form.custom_description }}
+                                    </div>
+                                    {% for error in item_form.custom_description.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                                </div>
+
+                                <div class="column is-8-mobile is-3-desktop">
+                                    <div class="field">
+                                        <label class="label is-small">
+                                            Qtd. Solicitada <span class="has-text-grey item-unit-label"></span> <span class="has-text-danger">*</span>
+                                        </label>
+                                        <div class="control">{{ item_form.requested_quantity }}</div>
+                                        {% for error in item_form.requested_quantity.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                                    </div>
+                                </div>
+
+                                <div class="column is-4-mobile is-2-desktop has-text-right">
+                                    <button type="button" class="button is-danger is-light is-small mt-4 remove-po-item-btn">Remover</button>
+                                </div>
+
+                                <div class="column is-12 po-conversion-wrapper is-hidden pt-0">
+                                    {{ item_form.order_unit }}
+                                    <div class="columns is-variable is-2 is-vcentered">
+                                        <div class="column is-12-mobile is-6-tablet is-5-desktop">
+                                            <div class="field mb-0">
+                                                <label class="label is-small">Embalagem do Pedido</label>
+                                                <div class="control">
+                                                    <div class="select is-small is-fullwidth">
+                                                        <select class="js-po-conv-select" aria-label="Embalagem do pedido"></select>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="column is-6-mobile is-3-tablet is-2-desktop">
+                                            <div class="field mb-0">
+                                                <label class="label is-small">Fator (<span class="js-po-base-unit"></span>)</label>
+                                                <div class="control">{{ item_form.conversion_factor }}</div>
+                                            </div>
+                                        </div>
+                                        <div class="column is-6-mobile is-3-tablet is-5-desktop">
+                                            <p class="is-size-7 has-text-link has-text-weight-medium po-conv-preview mt-4"></p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+
+                <hr>
+                <div class="buttons is-right">
+                    <a href="{% url 'inventory:purchase_order_list' %}" class="button is-light">Cancelar</a>
+                    <button type="submit" class="button is-link">Emitir pedido de compra</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<template id="empty-po-item-template">
+    <div class="box is-shadowless mb-3 p-4 po-item-row" style="border: 1px solid #e5e7eb; background-color: #fcfcfd;">
+        <div class="is-hidden">{{ formset.empty_form.DELETE }}</div>
+        <div class="columns is-multiline is-vcentered is-variable is-2">
+            <div class="column is-12-tablet is-7-desktop">
+                <div class="is-flex is-justify-content-space-between is-align-items-center mb-1">
+                    <label class="label is-small mb-0">Item <span class="has-text-danger">*</span></label>
+                    <label class="checkbox is-size-7 has-text-grey">
+                        <input type="checkbox" class="js-unregistered-toggle">
+                        <span class="ml-1">Item ainda não cadastrado</span>
+                    </label>
+                </div>
+                <div class="js-registered-wrap">
+                    {% include 'inventory/_material_search_field.html' with field=formset.empty_form.material %}
+                </div>
+                <div class="js-unregistered-wrap is-hidden">
+                    {{ formset.empty_form.custom_description }}
+                </div>
+            </div>
+
+            <div class="column is-8-mobile is-3-desktop">
+                <div class="field">
+                    <label class="label is-small">
+                        Qtd. Solicitada <span class="has-text-grey item-unit-label"></span> <span class="has-text-danger">*</span>
+                    </label>
+                    <div class="control">{{ formset.empty_form.requested_quantity }}</div>
+                </div>
+            </div>
+
+            <div class="column is-4-mobile is-2-desktop has-text-right">
+                <button type="button" class="button is-danger is-light is-small mt-4 remove-po-item-btn">Remover</button>
+            </div>
+
+            <div class="column is-12 po-conversion-wrapper is-hidden pt-0">
+                {{ formset.empty_form.order_unit }}
+                <div class="columns is-variable is-2 is-vcentered">
+                    <div class="column is-12-mobile is-6-tablet is-5-desktop">
+                        <div class="field mb-0">
+                            <label class="label is-small">Embalagem do Pedido</label>
+                            <div class="control">
+                                <div class="select is-small is-fullwidth">
+                                    <select class="js-po-conv-select" aria-label="Embalagem do pedido"></select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="column is-6-mobile is-3-tablet is-2-desktop">
+                        <div class="field mb-0">
+                            <label class="label is-small">Fator (<span class="js-po-base-unit"></span>)</label>
+                            <div class="control">{{ formset.empty_form.conversion_factor }}</div>
+                        </div>
+                    </div>
+                    <div class="column is-6-mobile is-3-tablet is-5-desktop">
+                        <p class="is-size-7 has-text-link has-text-weight-medium po-conv-preview mt-4"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</template>
+
+{% include 'partials/quick_modals/supplier_modal.html' %}
+
+{{ selected_materials_map|json_script:"selected-materials-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/material_autocomplete.js' %}"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const container = document.getElementById('po-items-container');
+        const addBtn = document.getElementById('add-po-item-btn');
+        const template = document.getElementById('empty-po-item-template');
+        const totalFormsInput = document.getElementById('id_items-TOTAL_FORMS');
+        const selectedMap = JSON.parse(document.getElementById('selected-materials-data').textContent);
+        const searchUrl = "{% url 'materials:search_api' %}";
+        const numFmt = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 3 });
+
+        function bindRow(row) {
+            const toggle = row.querySelector('.js-unregistered-toggle');
+            const regWrap = row.querySelector('.js-registered-wrap');
+            const unregWrap = row.querySelector('.js-unregistered-wrap');
+            const matInput = row.querySelector('input[name$="-material"]');
+            const descInput = row.querySelector('input[name$="-custom_description"]');
+            const qtyInput = row.querySelector('input[name$="-requested_quantity"]');
+            const unitLabel = row.querySelector('.item-unit-label');
+            const removeBtn = row.querySelector('.remove-po-item-btn');
+            const deleteCheckbox = row.querySelector('input[name$="-DELETE"]');
+            const convWrap = row.querySelector('.po-conversion-wrapper');
+            const convSelect = row.querySelector('.js-po-conv-select');
+            const orderUnitInput = row.querySelector('input[name$="-order_unit"]');
+            const factorInput = row.querySelector('input[name$="-conversion_factor"]');
+            const baseUnitSpan = row.querySelector('.js-po-base-unit');
+            const previewEl = row.querySelector('.po-conv-preview');
+
+            function updatePreview() {
+                if (!previewEl) return;
+                const qty = parseFloat(qtyInput?.value || '0') || 0;
+                const factor = parseFloat(factorInput?.value || '1') || 1;
+                const baseUnit = row.dataset.baseUnit || '';
+                if (factor > 0 && factor !== 1 && qty > 0 && baseUnit) {
+                    previewEl.textContent = `→ Equivale a ${numFmt.format(qty * factor)} ${baseUnit}`;
+                } else if (factor > 0 && factor !== 1 && baseUnit) {
+                    previewEl.textContent = `Conversão ativa: × ${numFmt.format(factor)} ${baseUnit}`;
+                } else {
+                    previewEl.textContent = '';
+                }
+            }
+
+            function applySelectedConv() {
+                if (!convSelect) return;
+                const opt = convSelect.options[convSelect.selectedIndex];
+                if (!opt) return;
+                const isBase = opt.value === 'BASE';
+                if (orderUnitInput) orderUnitInput.value = opt.dataset.unitId || '';
+                if (unitLabel && opt.dataset.unitCode) unitLabel.textContent = `(${opt.dataset.unitCode})`;
+                if (factorInput) {
+                    factorInput.value = opt.dataset.factor || '1';
+                    factorInput.readOnly = isBase;
+                }
+                updatePreview();
+            }
+
+            if (convSelect) convSelect.addEventListener('change', applySelectedConv);
+            if (qtyInput) qtyInput.addEventListener('input', updatePreview);
+            if (factorInput) factorInput.addEventListener('input', updatePreview);
+
+            window.initMaterialAutocomplete({
+                row,
+                searchUrl,
+                selectedMap,
+                onSelect: (material) => {
+                    if (!material) {
+                        row.dataset.baseUnit = '';
+                        if (unitLabel) unitLabel.textContent = '';
+                        if (convWrap) convWrap.classList.add('is-hidden');
+                        if (orderUnitInput) orderUnitInput.value = '';
+                        if (factorInput) {
+                            factorInput.value = '1';
+                            factorInput.readOnly = true;
+                        }
+                        updatePreview();
+                        return;
+                    }
+                    row.dataset.baseUnit = material.unit;
+                    if (baseUnitSpan) baseUnitSpan.textContent = material.unit;
+                    if (unitLabel) unitLabel.textContent = `(${material.unit})`;
+
+                    const conversions = material.conversions || [];
+                    if (convWrap && convSelect && conversions.length > 0) {
+                        convSelect.innerHTML = '';
+                        const baseOpt = document.createElement('option');
+                        baseOpt.value = 'BASE';
+                        baseOpt.textContent = `Unidade base (${material.unit}) — fator 1`;
+                        baseOpt.dataset.unitId = String(material.unit_id || '');
+                        baseOpt.dataset.unitCode = material.unit;
+                        baseOpt.dataset.factor = '1';
+                        convSelect.appendChild(baseOpt);
+
+                        let defaultIdx = 0;
+                        conversions.forEach((c, idx) => {
+                            const opt = document.createElement('option');
+                            opt.value = String(c.id);
+                            opt.textContent = c.label;
+                            opt.dataset.unitId = String(c.unit_id);
+                            opt.dataset.unitCode = c.unit_code;
+                            opt.dataset.factor = String(c.factor);
+                            convSelect.appendChild(opt);
+                            if (c.is_default) defaultIdx = idx + 1;
+                        });
+                        convSelect.selectedIndex = defaultIdx;
+                        applySelectedConv();
+                        convWrap.classList.remove('is-hidden');
+                    } else {
+                        if (convWrap) convWrap.classList.add('is-hidden');
+                        if (orderUnitInput) orderUnitInput.value = String(material.unit_id || '');
+                        if (factorInput) {
+                            factorInput.value = '1';
+                            factorInput.readOnly = true;
+                        }
+                        updatePreview();
+                    }
+                },
+            });
+
+            if (toggle) {
+                toggle.addEventListener('change', () => {
+                    const isUnreg = toggle.checked;
+                    regWrap.classList.toggle('is-hidden', isUnreg);
+                    unregWrap.classList.toggle('is-hidden', !isUnreg);
+                    if (isUnreg) {
+                        if (matInput) matInput.value = '';
+                        const searchInput = row.querySelector('.js-material-search-input');
+                        if (searchInput) searchInput.value = '';
+                        if (unitLabel) unitLabel.textContent = '';
+                    } else if (descInput) {
+                        descInput.value = '';
+                    }
+                });
+            }
+
+            if (removeBtn) {
+                removeBtn.addEventListener('click', () => {
+                    const visible = container.querySelectorAll('.po-item-row:not(.is-hidden)');
+                    if (visible.length <= 1) return;
+                    if (deleteCheckbox) deleteCheckbox.checked = true;
+                    row.classList.add('is-hidden');
+                });
+            }
+        }
+
+        container.querySelectorAll('.po-item-row').forEach(bindRow);
+
+        addBtn.addEventListener('click', () => {
+            const idx = Number(totalFormsInput.value);
+            const html = template.innerHTML.replaceAll('__prefix__', String(idx));
+            const wrap = document.createElement('div');
+            wrap.innerHTML = html.trim();
+            const newRow = wrap.firstElementChild;
+            container.appendChild(newRow);
+            totalFormsInput.value = String(idx + 1);
+            bindRow(newRow);
+        });
+    });
+</script>
+{% endblock %}

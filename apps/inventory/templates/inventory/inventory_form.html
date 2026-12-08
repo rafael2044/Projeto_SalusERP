@@ -1,0 +1,161 @@
+{% extends 'base.html' %}
+
+{% block title %}Iniciar Inventário · SalusERP{% endblock %}
+
+{% block content %}
+<div class="columns is-centered">
+    <div class="column is-12-tablet is-8-desktop">
+        <div class="level mb-5">
+            <div class="level-left">
+                <div>
+                    <h1 class="title is-3 mb-1">Iniciar Novo Inventário</h1>
+                    <p class="subtitle is-6 has-text-grey">
+                        Escolha o escopo da contagem. Os itens abrangidos serão bloqueados para movimentações e pedidos até a finalização.
+                    </p>
+                </div>
+            </div>
+            <div class="level-right">
+                <a href="{% url 'inventory:inventory_list' %}" class="button is-light">Voltar</a>
+            </div>
+        </div>
+
+        {% include 'inventory/_inventory_lock_banner.html' %}
+
+        <div class="box p-5">
+            {% if form.non_field_errors %}
+                <div class="notification is-danger is-light is-size-7 mb-4">
+                    {% for error in form.non_field_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <form method="post" novalidate
+                  data-confirm-title="Iniciar Inventário"
+                  data-confirm-message="Deseja iniciar o inventário agora? Os almoxarifados e materiais abrangidos pelo escopo serão bloqueados para movimentações e pedidos até a finalização."
+                  data-confirm-button="Sim, iniciar inventário"
+                  data-confirm-btn-class="is-link">
+                {% csrf_token %}
+
+                <div class="columns is-multiline">
+                    <div class="column is-12">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.scope.id_for_label }}">
+                                {{ form.scope.label }} <span class="has-text-danger">*</span>
+                            </label>
+                            <div class="control">
+                                <div class="select is-fullwidth">
+                                    {{ form.scope }}
+                                </div>
+                            </div>
+                            {% for error in form.scope.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12" id="wrap-warehouse">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.warehouse.id_for_label }}">
+                                {{ form.warehouse.label }} <span class="has-text-danger">*</span>
+                            </label>
+                            <div class="control">
+                                <div class="select is-fullwidth">
+                                    {{ form.warehouse }}
+                                </div>
+                            </div>
+                            {% for error in form.warehouse.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12 is-hidden" id="wrap-category">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.category.id_for_label }}">
+                                {{ form.category.label }} <span class="has-text-danger">*</span>
+                            </label>
+                            <div class="control">
+                                <div class="select is-fullwidth">
+                                    {{ form.category }}
+                                </div>
+                            </div>
+                            <p class="help has-text-grey">
+                                Todos os materiais desta categoria serão bloqueados em todos os almoxarifados.
+                            </p>
+                            {% for error in form.category.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12">
+                        <div class="notification is-info is-light is-size-7 py-3 px-4 mb-1" id="scope-help-box"></div>
+                    </div>
+
+                    <div class="column is-12">
+                        <div class="field">
+                            <label class="checkbox is-size-6">
+                                {{ form.blind_count }}
+                                <span class="ml-1 has-text-weight-medium">Contagem cega</span>
+                            </label>
+                            <p class="help has-text-grey">
+                                Quando marcada, oculta o saldo do sistema durante a contagem e na folha impressa, exibindo as divergências apenas ao finalizar.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="column is-12">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.notes.id_for_label }}">
+                                {{ form.notes.label }}
+                            </label>
+                            <div class="control">
+                                {{ form.notes }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <hr>
+
+                <div class="buttons is-right">
+                    <a href="{% url 'inventory:inventory_list' %}" class="button is-light">Cancelar</a>
+                    <button type="submit" class="button is-link">
+                        Iniciar inventário e bloquear itens
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const scopeSelect = document.getElementById('{{ form.scope.id_for_label }}');
+    const wrapWarehouse = document.getElementById('wrap-warehouse');
+    const wrapCategory = document.getElementById('wrap-category');
+    const helpBox = document.getElementById('scope-help-box');
+
+    const descriptions = {
+        WAREHOUSE: '<strong>Por Almoxarifado:</strong> todos os materiais vinculados ao almoxarifado selecionado serão congelados. Entradas, saídas, transferências, devoluções e pedidos envolvendo este almoxarifado ficarão bloqueados com aviso na tela.',
+        CATEGORY: '<strong>Por Categoria de Material:</strong> todos os materiais pertencentes à categoria selecionada ficarão bloqueados em <strong>todos os almoxarifados</strong> para movimentações e pedidos.',
+        GENERAL: '<strong>Inventário Geral:</strong> <strong>todos os almoxarifados e todos os materiais</strong> do sistema ficarão bloqueados para movimentações e pedidos até que o inventário seja finalizado ou cancelado.',
+    };
+
+    function syncScopeUI() {
+        const val = scopeSelect.value;
+        wrapWarehouse.classList.toggle('is-hidden', val !== 'WAREHOUSE');
+        wrapCategory.classList.toggle('is-hidden', val !== 'CATEGORY');
+        helpBox.innerHTML = descriptions[val] || '';
+    }
+
+    if (scopeSelect) {
+        scopeSelect.addEventListener('change', syncScopeUI);
+        syncScopeUI();
+    }
+});
+</script>
+{% endblock %}

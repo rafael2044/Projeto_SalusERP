@@ -1,0 +1,486 @@
+{% extends 'base.html' %}
+
+{% block title %}Inventário #{{ inventory.pk }} · SalusERP{% endblock %}
+
+{% block content %}
+<div class="level mb-4">
+    <div class="level-left">
+        <div>
+            <div class="is-flex is-align-items-center" style="gap: 0.6rem;">
+                <h1 class="title is-3 mb-0">Inventário #{{ inventory.pk }}</h1>
+                <span class="tag is-medium {{ inventory.status_badge_class }}">{{ inventory.get_status_display }}</span>
+                {% if inventory.blind_count %}
+                    <span class="tag is-info is-light">Contagem Cega</span>
+                {% else %}
+                    <span class="tag is-light">Saldo Visível</span>
+                {% endif %}
+            </div>
+            <p class="subtitle is-6 has-text-grey mt-1">
+                {{ inventory.scope_summary }} · Iniciado em {{ inventory.started_at|date:"d/m/Y H:i" }} por {{ inventory.created_by.get_full_name|default:inventory.created_by.username }}
+            </p>
+        </div>
+    </div>
+    <div class="level-right">
+        <div class="buttons">
+            <a href="{% url 'inventory:inventory_list' %}" class="button is-light">Voltar</a>
+            <a href="{% url 'inventory:inventory_print' inventory.pk %}" class="button is-light">
+                Imprimir folha
+            </a>
+            {% if inventory.is_in_progress and perms.inventory.change_inventorycount %}
+                <button type="button" class="button is-info is-light" id="open-add-item-modal">
+                    + Item encontrado
+                </button>
+                <button type="button" class="button is-success" id="open-finalize-modal">
+                    Finalizar inventário
+                </button>
+                <button type="button" class="button is-danger is-light" id="open-cancel-modal">
+                    Cancelar
+                </button>
+            {% elif inventory.is_completed and perms.inventory.change_inventorycount %}
+                <button type="button" class="button is-danger is-light" id="open-cancel-modal">
+                    Reverter / Cancelar inventário
+                </button>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% if inventory.is_in_progress %}
+    <div class="notification is-warning is-light py-3 px-4 mb-4 is-size-7">
+        <strong>Bloqueio ativo:</strong>
+        {% if inventory.scope == 'GENERAL' %}
+            Todos os almoxarifados e materiais estão bloqueados para movimentações e pedidos até a finalização ou cancelamento deste inventário.
+        {% elif inventory.scope == 'WAREHOUSE' %}
+            O almoxarifado <strong>{{ inventory.warehouse.name }}</strong> está bloqueado para movimentações e pedidos até a finalização ou cancelamento deste inventário.
+        {% elif inventory.scope == 'CATEGORY' %}
+            Todos os materiais da categoria <strong>{{ inventory.category.name }}</strong> estão bloqueados em todos os almoxarifados até a finalização ou cancelamento deste inventário.
+        {% endif %}
+    </div>
+{% elif inventory.is_cancelled %}
+    <div class="notification is-danger is-light py-3 px-4 mb-4 is-size-7">
+        <strong>Inventário cancelado</strong> em {{ inventory.cancelled_at|date:"d/m/Y H:i" }} por {{ inventory.cancelled_by.get_full_name|default:inventory.cancelled_by.username }}.
+        {% if inventory.cancellation_reason %}Motivo: {{ inventory.cancellation_reason }}{% endif %}
+    </div>
+{% elif inventory.is_completed %}
+    <div class="notification is-success is-light py-3 px-4 mb-4 is-size-7">
+        <strong>Inventário finalizado</strong> em {{ inventory.completed_at|date:"d/m/Y H:i" }} por {{ inventory.completed_by.get_full_name|default:inventory.completed_by.username }}.
+        Todos os bloqueios foram liberados.
+    </div>
+{% endif %}
+
+{# Cards de resumo #}
+<div class="columns is-multiline mb-4">
+    <div class="column is-6-mobile is-3-tablet">
+        <div class="box py-4 px-4">
+            <p class="heading has-text-grey">Itens no Escopo</p>
+            <p class="title is-4 mb-0">{{ total_items }}</p>
+        </div>
+    </div>
+    <div class="column is-6-mobile is-3-tablet">
+        <div class="box py-4 px-4">
+            <p class="heading has-text-grey">Contados</p>
+            <p class="title is-4 mb-1 has-text-link">{{ counted_items }} <span class="is-size-6 has-text-grey">({{ progress_pct }}%)</span></p>
+            <progress class="progress is-link is-small" value="{{ counted_items }}" max="{{ total_items|default:1 }}"></progress>
+        </div>
+    </div>
+    <div class="column is-6-mobile is-3-tablet">
+        <div class="box py-4 px-4">
+            <p class="heading has-text-grey">Pendentes</p>
+            <p class="title is-4 mb-0 {% if pending_items > 0 %}has-text-warning-dark{% else %}has-text-success{% endif %}">{{ pending_items }}</p>
+        </div>
+    </div>
+    <div class="column is-6-mobile is-3-tablet">
+        <div class="box py-4 px-4">
+            <p class="heading has-text-grey">Divergências</p>
+            {% if show_system_qty %}
+                <p class="title is-4 mb-0 {% if divergent_items > 0 %}has-text-danger{% else %}has-text-success{% endif %}">
+                    {{ divergent_items }}
+                </p>
+                {% if inventory.is_completed %}
+                    <p class="is-size-7 has-text-grey mt-1">
+                        Sobras: {{ surplus_items }} · Faltas: {{ shortage_items }} · Impacto: R$ {{ net_value_impact|floatformat:2 }}
+                    </p>
+                {% endif %}
+            {% else %}
+                <p class="is-size-7 has-text-grey mt-2">Ocultas (contagem cega)</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% if adjustment_movements %}
+    <div class="box p-4 mb-4">
+        <h2 class="title is-6 mb-2">Movimentações de Ajuste Geradas</h2>
+        <div class="tags are-medium">
+            {% for mov in adjustment_movements %}
+                <a href="{% url 'inventory:movement_detail' mov.pk %}" class="tag {% if mov.is_cancelled %}is-danger is-light{% else %}is-link is-light{% endif %}">
+                    Mov. #{{ mov.pk }} —
+                    {% if mov.destination_warehouse %}Sobra em {{ mov.destination_warehouse.name }}{% else %}Falta em {{ mov.source_warehouse.name }}{% endif %}
+                    (R$ {{ mov.total_cost|floatformat:2 }}){% if mov.is_cancelled %} · Estornada{% endif %}
+                </a>
+            {% endfor %}
+        </div>
+    </div>
+{% endif %}
+
+{# Filtros da contagem #}
+<div class="box p-4 mb-4">
+    <form method="get">
+        <div class="columns is-vcentered is-variable is-2">
+            <div class="column is-12-mobile is-4-tablet">
+                <input type="text" class="input is-small" name="q" value="{{ search_query }}" placeholder="Buscar por material, SKU ou lote...">
+            </div>
+            {% if warehouses_in_inv|length > 1 %}
+                <div class="column is-12-mobile is-3-tablet">
+                    <div class="select is-small is-fullwidth">
+                        <select name="warehouse">
+                            <option value="">Todos os almoxarifados</option>
+                            {% for wh in warehouses_in_inv %}
+                                <option value="{{ wh.pk }}" {% if warehouse_filter == wh.pk|stringformat:"s" %}selected{% endif %}>{{ wh.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+            {% endif %}
+            <div class="column is-12-mobile is-3-tablet">
+                <div class="select is-small is-fullwidth">
+                    <select name="filter">
+                        <option value="">Todos os itens</option>
+                        <option value="pending" {% if item_filter == 'pending' %}selected{% endif %}>Somente pendentes</option>
+                        <option value="counted" {% if item_filter == 'counted' %}selected{% endif %}>Somente contados</option>
+                        {% if show_system_qty %}
+                            <option value="divergent" {% if item_filter == 'divergent' %}selected{% endif %}>Somente com divergência</option>
+                        {% endif %}
+                    </select>
+                </div>
+            </div>
+            <div class="column is-12-mobile is-2-tablet">
+                <div class="buttons are-small">
+                    <button type="submit" class="button is-link is-light">Filtrar</button>
+                    {% if search_query or warehouse_filter or item_filter %}
+                        <a href="{% url 'inventory:inventory_detail' inventory.pk %}" class="button is-light">Limpar</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+{# Tabela de contagem #}
+<div class="box p-0">
+    {% if inventory.is_in_progress and perms.inventory.change_inventorycount %}
+        <form method="post">
+            {% csrf_token %}
+    {% endif %}
+
+    {% if items %}
+        <div class="table-container">
+            <table class="table is-fullwidth is-hoverable is-striped mb-0">
+                <thead>
+                    <tr>
+                        <th>Almoxarifado</th>
+                        <th>Material</th>
+                        <th>Lote / Validade</th>
+                        {% if show_system_qty %}
+                            <th class="has-text-right">Saldo Sistema</th>
+                        {% endif %}
+                        <th style="width: 150px;">Qtd. Contada</th>
+                        {% if show_system_qty %}
+                            <th class="has-text-right">Diferença</th>
+                        {% endif %}
+                        <th>Observação / Justificativa</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in items %}
+                        <tr>
+                            <td class="is-size-7">{{ item.warehouse.name }}</td>
+                            <td>
+                                <p class="has-text-weight-medium is-size-7">{{ item.material.name }}</p>
+                                <p class="is-size-7 has-text-grey">
+                                    {% if item.material.sku %}SKU {{ item.material.sku }} · {% endif %}{{ item.material.category.name }} · {{ item.material.unit.code }}
+                                </p>
+                            </td>
+                            <td class="is-size-7">
+                                {% if item.batch_number or item.expiration_date %}
+                                    {% if item.batch_number %}<div>Lote: <strong>{{ item.batch_number }}</strong></div>{% endif %}
+                                    {% if item.expiration_date %}<div>Val.: {{ item.expiration_date|date:"d/m/Y" }}</div>{% endif %}
+                                {% else %}
+                                    <span class="has-text-grey-light">—</span>
+                                {% endif %}
+                            </td>
+                            {% if show_system_qty %}
+                                <td class="has-text-right is-size-7 has-text-weight-medium">
+                                    {{ item.system_quantity|floatformat:"-3" }} {{ item.material.unit.code }}
+                                </td>
+                            {% endif %}
+                            <td>
+                                {% if inventory.is_in_progress and perms.inventory.change_inventorycount %}
+                                    <input
+                                        type="number"
+                                        step="any"
+                                        min="0"
+                                        class="input is-small"
+                                        name="counted_{{ item.pk }}"
+                                        value="{% if item.counted_quantity is not None %}{{ item.counted_quantity|stringformat:'g' }}{% endif %}"
+                                        placeholder="Qtd."
+                                    >
+                                {% else %}
+                                    {% if item.counted_quantity is not None %}
+                                        <span class="is-size-7 has-text-weight-semibold">{{ item.counted_quantity|floatformat:"-3" }} {{ item.material.unit.code }}</span>
+                                    {% else %}
+                                        <span class="tag is-warning is-light is-small">Pendente</span>
+                                    {% endif %}
+                                {% endif %}
+                            </td>
+                            {% if show_system_qty %}
+                                <td class="has-text-right is-size-7">
+                                    {% if item.difference is None %}
+                                        <span class="has-text-grey-light">—</span>
+                                    {% elif item.difference > 0 %}
+                                        <span class="tag is-success is-light">+{{ item.difference|floatformat:"-3" }}</span>
+                                    {% elif item.difference < 0 %}
+                                        <span class="tag is-danger is-light">{{ item.difference|floatformat:"-3" }}</span>
+                                    {% else %}
+                                        <span class="tag is-light">0</span>
+                                    {% endif %}
+                                </td>
+                            {% endif %}
+                            <td>
+                                {% if inventory.is_in_progress and perms.inventory.change_inventorycount %}
+                                    <input
+                                        type="text"
+                                        class="input is-small"
+                                        name="notes_{{ item.pk }}"
+                                        value="{{ item.notes }}"
+                                        placeholder="Opcional..."
+                                        maxlength="255"
+                                    >
+                                {% else %}
+                                    <span class="is-size-7 has-text-grey">{{ item.notes|default:"—" }}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if inventory.is_in_progress and perms.inventory.change_inventorycount %}
+            <div class="p-4 has-background-white-bis is-flex is-justify-content-space-between is-align-items-center">
+                <span class="is-size-7 has-text-grey">
+                    Você pode salvar a contagem parcialmente e continuar depois.
+                </span>
+                <button type="submit" class="button is-link">
+                    Salvar contagens
+                </button>
+            </div>
+        {% endif %}
+    {% else %}
+        <div class="has-text-centered p-6">
+            <p class="has-text-grey">
+                {% if total_items == 0 %}
+                    Nenhum saldo positivo encontrado neste escopo na abertura. Use <strong>+ Item encontrado</strong> caso encontre itens físicos.
+                {% else %}
+                    Nenhum item corresponde aos filtros aplicados.
+                {% endif %}
+            </p>
+        </div>
+    {% endif %}
+
+    {% if inventory.is_in_progress and perms.inventory.change_inventorycount %}
+        </form>
+    {% endif %}
+</div>
+
+{# Modais de ação (fora de qualquer form principal) #}
+{% if inventory.is_in_progress and perms.inventory.change_inventorycount %}
+    {# Modal: Adicionar item encontrado #}
+    <div class="modal" id="add-item-modal">
+        <div class="modal-background js-close-inv-modal"></div>
+        <div class="modal-card">
+            <form method="post" action="{% url 'inventory:inventory_add_item' inventory.pk %}">
+                {% csrf_token %}
+                <header class="modal-card-head py-4">
+                    <p class="modal-card-title is-size-5">Registrar Item Encontrado Fisicamente</p>
+                    <button type="button" class="delete js-close-inv-modal" aria-label="Fechar"></button>
+                </header>
+                <section class="modal-card-body">
+                    <p class="is-size-7 has-text-grey mb-4">
+                        Use esta opção se encontrar no estoque físico um material ou lote que não constava com saldo no sistema.
+                    </p>
+                    <div class="columns is-multiline">
+                        <div class="column is-12-mobile is-6-tablet">
+                            <div class="field">
+                                <label class="label is-small">{{ add_item_form.warehouse.label }} <span class="has-text-danger">*</span></label>
+                                <div class="control"><div class="select is-fullwidth">{{ add_item_form.warehouse }}</div></div>
+                            </div>
+                        </div>
+                        <div class="column is-12-mobile is-6-tablet">
+                            <div class="field">
+                                <label class="label is-small">{{ add_item_form.material.label }} <span class="has-text-danger">*</span></label>
+                                <div class="control"><div class="select is-fullwidth">{{ add_item_form.material }}</div></div>
+                            </div>
+                        </div>
+                        <div class="column is-12-mobile is-4-tablet">
+                            <div class="field">
+                                <label class="label is-small">{{ add_item_form.counted_quantity.label }} <span class="has-text-danger">*</span></label>
+                                <div class="control">{{ add_item_form.counted_quantity }}</div>
+                            </div>
+                        </div>
+                        <div class="column is-12-mobile is-4-tablet">
+                            <div class="field">
+                                <label class="label is-small">{{ add_item_form.batch_number.label }}</label>
+                                <div class="control">{{ add_item_form.batch_number }}</div>
+                            </div>
+                        </div>
+                        <div class="column is-12-mobile is-4-tablet">
+                            <div class="field">
+                                <label class="label is-small">{{ add_item_form.expiration_date.label }}</label>
+                                <div class="control">{{ add_item_form.expiration_date }}</div>
+                            </div>
+                        </div>
+                        <div class="column is-12">
+                            <div class="field">
+                                <label class="label is-small">{{ add_item_form.notes.label }}</label>
+                                <div class="control">{{ add_item_form.notes }}</div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+                <footer class="modal-card-foot py-3 is-justify-content-flex-end">
+                    <div class="buttons">
+                        <button type="button" class="button is-light js-close-inv-modal">Cancelar</button>
+                        <button type="submit" class="button is-link">Adicionar à contagem</button>
+                    </div>
+                </footer>
+            </form>
+        </div>
+    </div>
+
+    {# Modal: Finalizar inventário #}
+    <div class="modal" id="finalize-modal">
+        <div class="modal-background js-close-inv-modal"></div>
+        <div class="modal-card">
+            <form method="post" action="{% url 'inventory:inventory_finalize' inventory.pk %}">
+                {% csrf_token %}
+                <header class="modal-card-head py-4">
+                    <p class="modal-card-title is-size-5">Finalizar Inventário #{{ inventory.pk }}</p>
+                    <button type="button" class="delete js-close-inv-modal" aria-label="Fechar"></button>
+                </header>
+                <section class="modal-card-body">
+                    <p class="mb-3">
+                        Ao finalizar, o sistema aplicará automaticamente os <strong>ajustes de sobra e falta</strong> no estoque e liberará todos os bloqueios de movimentações e pedidos.
+                    </p>
+                    {% if pending_items > 0 %}
+                        <div class="notification is-warning is-light is-size-7 mb-3">
+                            Atenção: existem <strong>{{ pending_items }} item(ns)</strong> ainda sem contagem salva.
+                            Salve todas as contagens antes de finalizar ou marque a opção abaixo.
+                        </div>
+                        <label class="checkbox is-size-7">
+                            <input type="checkbox" name="zero_uncounted" value="1">
+                            <span class="ml-1">Assumir quantidade <strong>0</strong> para os {{ pending_items }} item(ns) não contados</span>
+                        </label>
+                    {% else %}
+                        <div class="notification is-success is-light is-size-7 mb-0">
+                            Todos os {{ total_items }} item(ns) já possuem contagem registrada.
+                        </div>
+                    {% endif %}
+                </section>
+                <footer class="modal-card-foot py-3 is-justify-content-flex-end">
+                    <div class="buttons">
+                        <button type="button" class="button is-light js-close-inv-modal">Voltar</button>
+                        <button type="submit" class="button is-success">Confirmar finalização</button>
+                    </div>
+                </footer>
+            </form>
+        </div>
+    </div>
+
+    {# Modal: Cancelar inventário #}
+    <div class="modal" id="cancel-modal">
+        <div class="modal-background js-close-inv-modal"></div>
+        <div class="modal-card">
+            <form method="post" action="{% url 'inventory:inventory_cancel' inventory.pk %}">
+                {% csrf_token %}
+                <header class="modal-card-head py-4">
+                    <p class="modal-card-title is-size-5">Cancelar Inventário #{{ inventory.pk }}</p>
+                    <button type="button" class="delete js-close-inv-modal" aria-label="Fechar"></button>
+                </header>
+                <section class="modal-card-body">
+                    <p class="mb-3 is-size-7 has-text-grey-dark">
+                        O cancelamento libera imediatamente os bloqueios sem alterar nenhum saldo em estoque.
+                    </p>
+                    <div class="field">
+                        <label class="label is-small">Motivo do cancelamento (opcional)</label>
+                        <div class="control">
+                            <input type="text" class="input" name="reason" maxlength="255" placeholder="Ex.: Aberto com escopo incorreto">
+                        </div>
+                    </div>
+                </section>
+                <footer class="modal-card-foot py-3 is-justify-content-flex-end">
+                    <div class="buttons">
+                        <button type="button" class="button is-light js-close-inv-modal">Voltar</button>
+                        <button type="submit" class="button is-danger">Confirmar cancelamento</button>
+                    </div>
+                </footer>
+            </form>
+        </div>
+    </div>
+{% elif inventory.is_completed and perms.inventory.change_inventorycount %}
+    {# Modal: Reverter / Cancelar inventário já finalizado #}
+    <div class="modal" id="cancel-modal">
+        <div class="modal-background js-close-inv-modal"></div>
+        <div class="modal-card">
+            <form method="post" action="{% url 'inventory:inventory_cancel' inventory.pk %}">
+                {% csrf_token %}
+                <header class="modal-card-head py-4">
+                    <p class="modal-card-title is-size-5">Reverter Inventário #{{ inventory.pk }}</p>
+                    <button type="button" class="delete js-close-inv-modal" aria-label="Fechar"></button>
+                </header>
+                <section class="modal-card-body">
+                    <div class="notification is-warning is-light is-size-7 mb-3">
+                        <strong>Atenção:</strong> esta ação cancelará todas as movimentações de ajuste (sobras e faltas) geradas por este inventário e restaurará os saldos anteriores para que você possa realizar uma nova contagem.
+                    </div>
+                    <div class="field">
+                        <label class="label is-small">Motivo da reversão</label>
+                        <div class="control">
+                            <input type="text" class="input" name="reason" maxlength="255" placeholder="Ex.: Contagem lançada incorretamente">
+                        </div>
+                    </div>
+                </section>
+                <footer class="modal-card-foot py-3 is-justify-content-flex-end">
+                    <div class="buttons">
+                        <button type="button" class="button is-light js-close-inv-modal">Voltar</button>
+                        <button type="submit" class="button is-danger">Confirmar reversão</button>
+                    </div>
+                </footer>
+            </form>
+        </div>
+    </div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const bindModal = (btnId, modalId) => {
+        const btn = document.getElementById(btnId);
+        const modal = document.getElementById(modalId);
+        if (btn && modal) {
+            btn.addEventListener('click', () => modal.classList.add('is-active'));
+        }
+    };
+    bindModal('open-add-item-modal', 'add-item-modal');
+    bindModal('open-finalize-modal', 'finalize-modal');
+    bindModal('open-cancel-modal', 'cancel-modal');
+
+    document.querySelectorAll('.js-close-inv-modal').forEach((el) => {
+        el.addEventListener('click', () => {
+            const modal = el.closest('.modal');
+            if (modal) modal.classList.remove('is-active');
+        });
+    });
+});
+</script>
+{% endblock %}

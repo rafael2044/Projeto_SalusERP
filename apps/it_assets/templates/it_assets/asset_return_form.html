@@ -1,0 +1,71 @@
+{% extends 'base.html' %}
+
+{% block title %}Devolver Patrimônio ao Estoque · T.I.{% endblock %}
+
+{% block content %}
+<div class="columns is-centered">
+    <div class="column is-12-tablet is-7-desktop">
+        <div class="level mb-5">
+            <div class="level-left">
+                <div>
+                    <h1 class="title is-3 mb-1">Devolver Patrimônio ao Estoque</h1>
+                    <p class="subtitle is-6 has-text-grey">
+                        Registra automaticamente a devolução (+1 {{ asset.it_profile.material.unit }}) no almoxarifado e disponibiliza o patrimônio para realocação.
+                    </p>
+                </div>
+            </div>
+            <div class="level-right">
+                <a href="{% url 'it_assets:item_detail' asset.it_profile_id %}" class="button is-light">Voltar</a>
+            </div>
+        </div>
+
+        <div class="notification is-light mb-5">
+            <p class="has-text-weight-semibold mb-1">{{ asset.it_profile.material.name }}</p>
+            <p class="is-size-7 has-text-grey">
+                {% if asset.asset_tag %}Patrimônio: <strong>{{ asset.asset_tag }}</strong>{% endif %}
+                {% if asset.asset_tag and asset.serial_number %} · {% endif %}
+                {% if asset.serial_number %}Nº de Série: <strong>{{ asset.serial_number }}</strong>{% endif %}
+                · Situação atual: <strong>{{ asset.get_status_display }}</strong>
+                {% if asset.cost_center %} · Setor: <strong>{{ asset.cost_center.name }}</strong>{% endif %}
+                {% if asset.assigned_to %} · Responsável: <strong>{{ asset.assigned_to }}</strong>{% endif %}
+            </p>
+        </div>
+
+        <div class="box">
+            {% if form.non_field_errors %}
+                <div class="notification is-danger is-light is-size-7 mb-4">
+                    {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+                </div>
+            {% endif %}
+
+            <form method="post" novalidate>
+                {% csrf_token %}
+                <div class="field">
+                    <label class="label is-small" for="{{ form.destination_warehouse.id_for_label }}">
+                        {{ form.destination_warehouse.label }} <span class="has-text-danger">*</span>
+                    </label>
+                    <div class="control">
+                        <div class="select is-fullwidth">
+                            {{ form.destination_warehouse }}
+                        </div>
+                    </div>
+                    {% for error in form.destination_warehouse.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                </div>
+
+                <div class="field mt-4">
+                    <label class="label is-small" for="{{ form.notes.id_for_label }}">
+                        {{ form.notes.label }}
+                    </label>
+                    <div class="control">{{ form.notes }}</div>
+                </div>
+
+                <hr>
+                <div class="buttons is-right">
+                    <a href="{% url 'it_assets:item_detail' asset.it_profile_id %}" class="button is-light">Cancelar</a>
+                    <button type="submit" class="button is-info">Confirmar devolução ao estoque</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

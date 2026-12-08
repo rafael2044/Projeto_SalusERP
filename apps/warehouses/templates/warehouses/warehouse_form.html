@@ -1,0 +1,126 @@
+{% extends 'base.html' %}
+
+{% block title %}
+    {% if object %}Editar Almoxarifado{% else %}Novo Almoxarifado{% endif %} · SalusERP
+{% endblock %}
+
+{% block content %}
+<div class="columns is-centered">
+    <div class="column is-12-tablet is-8-desktop">
+        <div class="level mb-5">
+            <div class="level-left">
+                <div>
+                    <h1 class="title is-3 mb-1">
+                        {% if object %}Editar almoxarifado{% else %}Novo almoxarifado{% endif %}
+                    </h1>
+                    <p class="subtitle is-6 has-text-grey">
+                        {% if object %}
+                            Atualize os dados de {{ object.name }}.
+                        {% else %}
+                            Cadastre um depósito, sala ou local físico de estoque.
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+            <div class="level-right">
+                <a href="{% url 'warehouses:list' %}" class="button is-light">
+                    Voltar
+                </a>
+            </div>
+        </div>
+
+        <div class="box p-5">
+            {% if form.non_field_errors %}
+                <div class="notification is-danger is-light is-size-7 mb-4">
+                    {% for error in form.non_field_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <form method="post" novalidate>
+                {% csrf_token %}
+
+                <div class="columns is-multiline">
+                    <div class="column is-12-mobile is-8-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.name.id_for_label }}">
+                                {{ form.name.label }} <span class="has-text-danger">*</span>
+                            </label>
+                            <div class="control">
+                                {{ form.name }}
+                            </div>
+                            {% for error in form.name.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-mobile is-4-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.code.id_for_label }}">
+                                {{ form.code.label }}
+                            </label>
+                            <div class="control">
+                                {{ form.code }}
+                            </div>
+                            {% for error in form.code.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.location.id_for_label }}">
+                                {{ form.location.label }}
+                            </label>
+                            <div class="control">
+                                {{ form.location }}
+                            </div>
+                            {% for error in form.location.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.description.id_for_label }}">
+                                {{ form.description.label }}
+                            </label>
+                            <div class="control">
+                                {{ form.description }}
+                            </div>
+                            {% for error in form.description.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12">
+                        <div class="field">
+                            <label class="checkbox is-size-6">
+                                {{ form.is_active }}
+                                <span class="ml-1">Almoxarifado ativo</span>
+                            </label>
+                            {% for error in form.is_active.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <hr>
+
+                <div class="buttons is-right">
+                    <a href="{% url 'warehouses:list' %}" class="button is-light">Cancelar</a>
+                    <button type="submit" class="button is-link">
+                        {% if object %}Salvar alterações{% else %}Cadastrar almoxarifado{% endif %}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

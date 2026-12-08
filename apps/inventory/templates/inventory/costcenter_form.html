@@ -1,0 +1,368 @@
+{% extends 'base.html' %}
+
+{% block title %}
+    {% if object %}Editar Setor / Centro de Custo{% else %}Novo Setor / Centro de Custo{% endif %} · SalusERP
+{% endblock %}
+
+{% block content %}
+<div class="columns is-centered">
+    <div class="column is-12-tablet is-8-desktop">
+        <div class="level mb-5">
+            <div class="level-left">
+                <div>
+                    <h1 class="title is-3 mb-1">
+                        {% if object %}Editar setor / centro de custo{% else %}Novo setor / centro de custo{% endif %}
+                    </h1>
+                    <p class="subtitle is-6 has-text-grey">
+                        {% if object %}
+                            Atualize os dados de {{ object.name }}.
+                        {% else %}
+                            Cadastre um setor ou centro de custo para apropriação das saídas de estoque.
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+            <div class="level-right">
+                <a href="{% url 'inventory:costcenter_list' %}" class="button is-light">
+                    Voltar
+                </a>
+            </div>
+        </div>
+
+        <div class="box p-5">
+            {% if form.non_field_errors %}
+                <div class="notification is-danger is-light is-size-7 mb-4">
+                    {% for error in form.non_field_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <form method="post" novalidate>
+                {% csrf_token %}
+
+                <div class="columns is-multiline">
+                    <div class="column is-12-mobile is-8-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.name.id_for_label }}">
+                                {{ form.name.label }} <span class="has-text-danger">*</span>
+                            </label>
+                            <div class="control">
+                                {{ form.name }}
+                            </div>
+                            {% for error in form.name.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-mobile is-4-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.code.id_for_label }}">
+                                {{ form.code.label }}
+                            </label>
+                            <div class="control">
+                                {{ form.code }}
+                            </div>
+                            {% for error in form.code.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.responsible.id_for_label }}">
+                                {{ form.responsible.label }}
+                            </label>
+                            <div class="control">
+                                {{ form.responsible }}
+                            </div>
+                            {% for error in form.responsible.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.description.id_for_label }}">
+                                {{ form.description.label }}
+                            </label>
+                            <div class="control">
+                                {{ form.description }}
+                            </div>
+                            {% for error in form.description.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-mobile is-6-tablet">
+                        <div class="field">
+                            <label class="checkbox is-size-6">
+                                {{ form.is_active }}
+                                <span class="ml-1">Setor / Centro de Custo ativo</span>
+                            </label>
+                            {% for error in form.is_active.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-mobile is-6-tablet">
+                        <div class="field">
+                            <label class="checkbox is-size-6">
+                                {{ form.allow_requests }}
+                                <span class="ml-1 has-text-weight-medium">Permitir realização de pedidos</span>
+                            </label>
+                            <p class="help has-text-grey">
+                                Desmarque para bloquear novos pedidos deste setor imediatamente.
+                            </p>
+                            {% for error in form.allow_requests.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <hr>
+
+                <div class="mb-4">
+                    <div class="mb-3">
+                        <h2 class="title is-5 mb-1">Dias e Horários Permitidos para Pedidos</h2>
+                        <p class="is-size-7 has-text-grey">
+                            Você pode adicionar vários turnos no mesmo dia (ex.: Segunda 07:00–12:00 e 14:00–18:00).
+                            <strong class="has-text-danger">Se nenhum horário for cadastrado, o setor não poderá fazer pedidos.</strong>
+                        </p>
+                    </div>
+
+                    <div class="buttons are-small mb-3">
+                        <button type="button" id="add-window-btn" class="button is-link is-light">
+                            + Adicionar horário
+                        </button>
+                        <button type="button" id="preset-mon-fri-btn" class="button is-info is-light">
+                            Seg a Sex (07:00–12:00 e 14:00–18:00)
+                        </button>
+                        <button type="button" id="preset-mon-sun-btn" class="button is-info is-light">
+                            Seg a Dom (07:00–12:00 e 14:00–18:00)
+                        </button>
+                        <button type="button" id="preset-24h-btn" class="button is-light">
+                            Todos os dias (00:00–23:59)
+                        </button>
+                        <button type="button" id="clear-windows-btn" class="button is-danger is-light">
+                            Limpar todos
+                        </button>
+                    </div>
+
+                    {{ window_formset.management_form }}
+                    {% if window_formset.non_form_errors %}
+                        <div class="notification is-danger is-light is-size-7 mb-3">
+                            {% for err in window_formset.non_form_errors %}<p>{{ err }}</p>{% endfor %}
+                        </div>
+                    {% endif %}
+
+                    <div id="windows-container">
+                        {% for wf in window_formset %}
+                            <div class="box is-shadowless p-3 mb-2 item-row window-row {% if wf.DELETE.value %}is-hidden{% endif %}" style="border: 1px solid #e5e7eb; background-color: #fcfcfd;">
+                                {{ wf.id }}
+                                <div class="is-hidden">{{ wf.DELETE }}</div>
+                                <div class="columns is-vcentered is-variable is-2">
+                                    <div class="column is-12-mobile is-4-tablet">
+                                        <div class="field mb-0">
+                                            <label class="label is-small">Dia da semana</label>
+                                            <div class="control">
+                                                <div class="select is-small is-fullwidth">{{ wf.weekday }}</div>
+                                            </div>
+                                            {% for err in wf.weekday.errors %}<p class="help is-danger">{{ err }}</p>{% endfor %}
+                                        </div>
+                                    </div>
+                                    <div class="column is-6-mobile is-3-tablet">
+                                        <div class="field mb-0">
+                                            <label class="label is-small">Das</label>
+                                            <div class="control">{{ wf.start_time }}</div>
+                                            {% for err in wf.start_time.errors %}<p class="help is-danger">{{ err }}</p>{% endfor %}
+                                        </div>
+                                    </div>
+                                    <div class="column is-6-mobile is-3-tablet">
+                                        <div class="field mb-0">
+                                            <label class="label is-small">Até</label>
+                                            <div class="control">{{ wf.end_time }}</div>
+                                            {% for err in wf.end_time.errors %}<p class="help is-danger">{{ err }}</p>{% endfor %}
+                                        </div>
+                                    </div>
+                                    <div class="column is-12-mobile is-2-tablet has-text-right">
+                                        <button type="button" class="button is-danger is-light is-small mt-4 remove-window-btn">
+                                            Remover
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+
+                    <p id="no-windows-hint" class="is-size-7 has-text-grey is-italic mt-2 {% if window_formset.forms %}is-hidden{% endif %}">
+                        Nenhum horário cadastrado ainda. Clique em "+ Adicionar horário" para liberar pedidos neste setor.
+                    </p>
+                </div>
+
+                <hr>
+
+                <div class="buttons is-right">
+                    <a href="{% url 'inventory:costcenter_list' %}" class="button is-light">Cancelar</a>
+                    <button type="submit" class="button is-link">
+                        {% if object %}Salvar alterações{% else %}Cadastrar setor{% endif %}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<template id="empty-window-template">
+    <div class="box is-shadowless p-3 mb-2 item-row window-row" style="border: 1px solid #e5e7eb; background-color: #fcfcfd;">
+        {{ window_formset.empty_form.id }}
+        <div class="is-hidden">{{ window_formset.empty_form.DELETE }}</div>
+        <div class="columns is-vcentered is-variable is-2">
+            <div class="column is-12-mobile is-4-tablet">
+                <div class="field mb-0">
+                    <label class="label is-small">Dia da semana</label>
+                    <div class="control">
+                        <div class="select is-small is-fullwidth">{{ window_formset.empty_form.weekday }}</div>
+                    </div>
+                </div>
+            </div>
+            <div class="column is-6-mobile is-3-tablet">
+                <div class="field mb-0">
+                    <label class="label is-small">Das</label>
+                    <div class="control">{{ window_formset.empty_form.start_time }}</div>
+                </div>
+            </div>
+            <div class="column is-6-mobile is-3-tablet">
+                <div class="field mb-0">
+                    <label class="label is-small">Até</label>
+                    <div class="control">{{ window_formset.empty_form.end_time }}</div>
+                </div>
+            </div>
+            <div class="column is-12-mobile is-2-tablet has-text-right">
+                <button type="button" class="button is-danger is-light is-small mt-4 remove-window-btn">
+                    Remover
+                </button>
+            </div>
+        </div>
+    </div>
+</template>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const container = document.getElementById('windows-container');
+    const addBtn = document.getElementById('add-window-btn');
+    const template = document.getElementById('empty-window-template');
+    const totalForms = document.getElementById('id_windows-TOTAL_FORMS');
+    const noHint = document.getElementById('no-windows-hint');
+
+    function syncHint() {
+        if (!noHint) return;
+        const visible = container.querySelectorAll('.window-row:not(.is-hidden)').length;
+        noHint.classList.toggle('is-hidden', visible > 0);
+    }
+
+    function bindRow(row) {
+        const removeBtn = row.querySelector('.remove-window-btn');
+        const delInput = row.querySelector('input[name$="-DELETE"]');
+        if (removeBtn) {
+            removeBtn.addEventListener('click', () => {
+                if (delInput) delInput.checked = true;
+                row.classList.add('is-hidden');
+                syncHint();
+            });
+        }
+    }
+
+    container.querySelectorAll('.window-row').forEach(bindRow);
+    syncHint();
+
+    function addWindowRow(weekday, startTime, endTime) {
+        // Evita duplicar exatamente o mesmo dia + faixa já visível
+        if (weekday !== undefined && startTime && endTime) {
+            const exists = Array.from(container.querySelectorAll('.window-row:not(.is-hidden)')).some((row) => {
+                const w = row.querySelector('select[name$="-weekday"]')?.value;
+                const s = row.querySelector('input[name$="-start_time"]')?.value;
+                const e = row.querySelector('input[name$="-end_time"]')?.value;
+                return String(w) === String(weekday) && s === startTime && e === endTime;
+            });
+            if (exists) return;
+        }
+
+        const idx = Number(totalForms.value);
+        const html = template.innerHTML.replaceAll('__prefix__', String(idx));
+        const wrap = document.createElement('div');
+        wrap.innerHTML = html.trim();
+        const newRow = wrap.firstElementChild;
+        container.appendChild(newRow);
+        totalForms.value = String(idx + 1);
+
+        if (weekday !== undefined) {
+            const wSel = newRow.querySelector('select[name$="-weekday"]');
+            if (wSel) wSel.value = String(weekday);
+        }
+        if (startTime) {
+            const sInp = newRow.querySelector('input[name$="-start_time"]');
+            if (sInp) sInp.value = startTime;
+        }
+        if (endTime) {
+            const eInp = newRow.querySelector('input[name$="-end_time"]');
+            if (eInp) eInp.value = endTime;
+        }
+
+        bindRow(newRow);
+        syncHint();
+    }
+
+    function applyPreset(days, slots) {
+        days.forEach((day) => {
+            slots.forEach(([start, end]) => addWindowRow(day, start, end));
+        });
+    }
+
+    if (addBtn) {
+        addBtn.addEventListener('click', () => addWindowRow());
+    }
+
+    const monFriBtn = document.getElementById('preset-mon-fri-btn');
+    if (monFriBtn) {
+        monFriBtn.addEventListener('click', () => {
+            applyPreset([0, 1, 2, 3, 4], [['07:00', '12:00'], ['14:00', '18:00']]);
+        });
+    }
+
+    const monSunBtn = document.getElementById('preset-mon-sun-btn');
+    if (monSunBtn) {
+        monSunBtn.addEventListener('click', () => {
+            applyPreset([0, 1, 2, 3, 4, 5, 6], [['07:00', '12:00'], ['14:00', '18:00']]);
+        });
+    }
+
+    const allDayBtn = document.getElementById('preset-24h-btn');
+    if (allDayBtn) {
+        allDayBtn.addEventListener('click', () => {
+            applyPreset([0, 1, 2, 3, 4, 5, 6], [['00:00', '23:59']]);
+        });
+    }
+
+    const clearBtn = document.getElementById('clear-windows-btn');
+    if (clearBtn) {
+        clearBtn.addEventListener('click', () => {
+            container.querySelectorAll('.window-row:not(.is-hidden)').forEach((row) => {
+                const delInput = row.querySelector('input[name$="-DELETE"]');
+                if (delInput) delInput.checked = true;
+                row.classList.add('is-hidden');
+            });
+            syncHint();
+        });
+    }
+});
+</script>
+{% endblock %}

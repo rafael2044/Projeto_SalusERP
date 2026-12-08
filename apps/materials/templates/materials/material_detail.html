@@ -1,0 +1,269 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ material.name }} · SalusERP{% endblock %}
+
+{% block content %}
+<div class="level mb-5">
+    <div class="level-left">
+        <div>
+            <h1 class="title is-3 mb-1">{{ material.name }}</h1>
+            <p class="subtitle is-6 has-text-grey">
+                {% if material.sku %}SKU: {{ material.sku }}{% else %}Sem SKU cadastrado{% endif %}
+                · {{ material.category.name }}
+            </p>
+        </div>
+    </div>
+    <div class="level-right">
+        <div class="buttons">
+            <a href="{% url 'materials:list' %}" class="button is-light">Voltar</a>
+            {% if perms.materials.change_material %}
+                <a href="{% url 'materials:update' material.pk %}" class="button is-link is-light">Editar</a>
+            {% endif %}
+            {% if perms.materials.delete_material %}
+                <a href="{% url 'materials:delete' material.pk %}" class="button is-danger is-light">Excluir</a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="columns">
+    <div class="column is-12-tablet is-4-desktop">
+        <div class="box has-text-centered">
+            {% if material.image %}
+                <img src="{{ material.image.url }}" alt="{{ material.name }}" class="material-preview">
+            {% else %}
+                <div class="py-6 has-text-grey-light">
+                    <p class="is-size-6">Nenhuma imagem cadastrada</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="column is-12-tablet is-8-desktop">
+        <div class="box">
+            <h2 class="title is-5 mb-4">Informações Gerais</h2>
+
+            <div class="columns is-multiline">
+                <div class="column is-6">
+                    <p class="heading has-text-grey">Unidade de Medida</p>
+                    <p class="has-text-weight-medium">{{ material.get_unit_display }}</p>
+                </div>
+
+                <div class="column is-6">
+                    <p class="heading has-text-grey">Status</p>
+                    {% if material.is_active %}
+                        <span class="tag is-success is-light">Ativo</span>
+                    {% else %}
+                        <span class="tag is-light">Inativo</span>
+                    {% endif %}
+                </div>
+
+                <div class="column is-6">
+                    <p class="heading has-text-grey">Código de Barras / EAN</p>
+                    <p>{{ material.barcode|default:"—" }}</p>
+                </div>
+
+                <div class="column is-6">
+                    <p class="heading has-text-grey">Estoque Mínimo</p>
+                    <p>{{ material.minimum_stock|floatformat:"-3" }} {{ material.unit }}</p>
+                </div>
+
+                <div class="column is-6">
+                    <p class="heading has-text-grey">Custo Médio Ponderado (CMP)</p>
+                    <p class="has-text-weight-semibold">R$ {{ material.average_cost|floatformat:2 }} <span class="is-size-7 has-text-grey has-text-weight-normal">/ {{ material.unit }}</span></p>
+                </div>
+
+                <div class="column is-6">
+                    <p class="heading has-text-grey">Valor Total em Estoque</p>
+                    <p class="has-text-weight-semibold">R$ {{ total_stock_value|floatformat:2 }}</p>
+                </div>
+
+                <div class="column is-12">
+                    <p class="heading has-text-grey">Rastreabilidade (herdada da categoria {{ material.category.name }})</p>
+                    <div class="tags">
+                        <span class="tag {% if material.track_batch %}is-info is-light{% else %}is-light{% endif %}">
+                            Lote: {% if material.track_batch %}Ativado{% else %}Desativado{% endif %}
+                        </span>
+                        <span class="tag {% if material.track_expiration %}is-warning is-light{% else %}is-light{% endif %}">
+                            Validade: {% if material.track_expiration %}Ativada{% else %}Desativada{% endif %}
+                        </span>
+                    </div>
+                </div>
+
+                {% if material.description %}
+                    <div class="column is-12">
+                        <p class="heading has-text-grey">Descrição / Especificações</p>
+                        <p class="has-text-grey-dark">{{ material.description|linebreaksbr }}</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if extra_profile %}
+            <div class="box">
+                <div class="level mb-3">
+                    <div class="level-left">
+                        <div>
+                            <h2 class="title is-5 mb-1">
+                                Cadastro Complementar · {{ extra_profile.label }}
+                            </h2>
+                            {% if extra_profile.is_completed %}
+                                <span class="tag is-success is-light">Cadastro preenchido</span>
+                            {% else %}
+                                <span class="tag is-warning is-light">Pendente de preenchimento</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="level-right">
+                        <div class="buttons are-small">
+                            {% if extra_profile.is_completed and extra_profile.can_access %}
+                                <a href="{{ extra_profile.detail_url }}" class="button is-light">
+                                    Ver detalhes
+                                </a>
+                            {% endif %}
+                            {% if extra_profile.can_edit %}
+                                <a href="{{ extra_profile.form_url }}" class="button is-link is-light">
+                                    {% if extra_profile.is_completed %}Editar cadastro{% else %}Completar cadastro{% endif %}
+                                </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% if extra_profile.is_completed %}
+                    <p class="is-size-6 has-text-grey-dark">
+                        Vinculado a <strong>{{ extra_profile.instance }}</strong>.
+                    </p>
+                {% else %}
+                    <p class="is-size-7 has-text-grey">
+                        Este material pertence a uma categoria configurada como <strong>{{ extra_profile.label }}</strong> e ainda aguarda o preenchimento dos dados complementares.
+                    </p>
+                {% endif %}
+            </div>
+        {% endif %}
+
+        <div class="box">
+            <div class="level mb-3">
+                <div class="level-left">
+                    <div>
+                        <h2 class="title is-5 mb-1">Embalagens / Conversões de Entrada</h2>
+                        <p class="is-size-7 has-text-grey">
+                            Cadastre unidades de compra (ex.: Caixa, Fardo) convertidas automaticamente para <strong>{{ material.unit }}</strong> nas entradas.
+                        </p>
+                    </div>
+                </div>
+                {% if perms.materials.change_material %}
+                    <div class="level-right">
+                        <a href="{% url 'materials:conversion_create' material.pk %}" class="button is-link is-light is-small">
+                            + Nova embalagem
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+
+            {% if unit_conversions %}
+                <div class="table-container">
+                    <table class="table is-fullwidth is-hoverable is-narrow">
+                        <thead>
+                            <tr>
+                                <th>Embalagem</th>
+                                <th>Conversão</th>
+                                <th>Status</th>
+                                {% if perms.materials.change_material %}
+                                    <th class="has-text-right">Ações</th>
+                                {% endif %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for conv in unit_conversions %}
+                                <tr>
+                                    <td class="is-vcentered">
+                                        <span class="tag is-link is-light has-text-weight-semibold">{{ conv.unit.code }}</span>
+                                        {% if conv.description %}
+                                            <span class="ml-1 is-size-7">{{ conv.description }}</span>
+                                        {% endif %}
+                                        {% if conv.is_default %}
+                                            <span class="tag is-info is-light is-small ml-1">Padrão</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="is-vcentered is-size-7">
+                                        1 {{ conv.unit.code }} = <strong>{{ conv.factor_display }} {{ material.unit }}</strong>
+                                    </td>
+                                    <td class="is-vcentered">
+                                        {% if conv.is_active %}
+                                            <span class="tag is-success is-light is-small">Ativa</span>
+                                        {% else %}
+                                            <span class="tag is-light is-small">Inativa</span>
+                                        {% endif %}
+                                    </td>
+                                    {% if perms.materials.change_material %}
+                                        <td class="has-text-right is-vcentered">
+                                            <div class="buttons is-right are-small">
+                                                <a href="{% url 'materials:conversion_update' material.pk conv.pk %}" class="button is-light">Editar</a>
+                                                <a href="{% url 'materials:conversion_delete' material.pk conv.pk %}" class="button is-danger is-light">Excluir</a>
+                                            </div>
+                                        </td>
+                                    {% endif %}
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="is-size-7 has-text-grey">
+                    Nenhuma embalagem alternativa cadastrada. As entradas serão registradas diretamente em <strong>{{ material.unit }}</strong>.
+                </p>
+            {% endif %}
+        </div>
+
+        <div class="box">
+            <div class="level mb-4">
+                <div class="level-left">
+                    <h2 class="title is-5 mb-0">Saldos por Almoxarifado</h2>
+                </div>
+                <div class="level-right">
+                    <span class="tag is-link is-light is-medium">
+                        Total: {{ total_stock|floatformat:"-3" }} {{ material.unit }}
+                    </span>
+                </div>
+            </div>
+
+            {% if stock_balances %}
+                <div class="table-container">
+                    <table class="table is-fullwidth is-hoverable">
+                        <thead>
+                            <tr>
+                                <th>Almoxarifado</th>
+                                {% if material.track_batch %}<th>Lote</th>{% endif %}
+                                {% if material.track_expiration %}<th>Validade</th>{% endif %}
+                                <th class="has-text-right">Quantidade</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for balance in stock_balances %}
+                                <tr>
+                                    <td>{{ balance.warehouse.name }}</td>
+                                    {% if material.track_batch %}
+                                        <td><span class="tag is-info is-light">{{ balance.batch_number }}</span></td>
+                                    {% endif %}
+                                    {% if material.track_expiration %}
+                                        <td><span class="tag is-warning is-light">{{ balance.expiration_date|date:"d/m/Y" }}</span></td>
+                                    {% endif %}
+                                    <td class="has-text-right has-text-weight-semibold">
+                                        {{ balance.quantity|floatformat:"-3" }}
+                                        <span class="is-size-7 has-text-grey has-text-weight-normal">{{ material.unit }}</span>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% include 'partials/pagination.html' %}
+            {% else %}
+                <p class="is-size-6 has-text-grey">
+                    Sem saldo disponível em nenhum almoxarifado no momento.
+                </p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

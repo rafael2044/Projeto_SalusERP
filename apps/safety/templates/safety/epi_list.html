@@ -1,0 +1,153 @@
+{% extends 'base.html' %}
+{% load pagination_tags %}
+
+{% block title %}EPIs · SalusERP{% endblock %}
+
+{% block content %}
+<div class="level mb-5">
+    <div class="level-left">
+        <div>
+            <h1 class="title is-3 mb-1">EPIs</h1>
+            <p class="subtitle is-6 has-text-grey">
+                Cadastros NR-6 (CA, validade, proteção e instruções) vinculados aos materiais de estoque.
+            </p>
+        </div>
+    </div>
+    <div class="level-right">
+        <div class="buttons">
+            {% if perms.core.access_tipos_epi_page %}
+                <a href="{% url 'safety:type_list' %}" class="button is-light">Tipos de EPI</a>
+            {% endif %}
+            {% if perms.core.access_materiais_page and perms.materials.add_material %}
+                <a href="{% url 'materials:create' %}" class="button is-link">Novo material</a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% if pending_materials %}
+    <div class="notification is-warning is-light mb-5">
+        <p class="has-text-weight-semibold mb-2">
+            Materiais de EPI aguardando cadastro complementar ({{ pending_materials|length }})
+        </p>
+        <div class="tags mb-0">
+            {% for mat in pending_materials %}
+                {% if perms.safety.add_epiprofile %}
+                    <a href="{% url 'safety:epi_by_material' mat.pk %}" class="tag is-warning is-medium">
+                        {{ mat.name }} · Completar cadastro →
+                    </a>
+                {% else %}
+                    <span class="tag is-warning is-medium">{{ mat.name }}</span>
+                {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+{% endif %}
+
+<div class="box mb-5">
+    <form method="get" class="columns is-multiline is-vcentered is-variable is-2">
+        <div class="column is-12-tablet is-4-desktop">
+            <div class="control">
+                <input class="input" type="text" name="q" value="{{ search_query }}" placeholder="Buscar por CA, material, fabricante, risco...">
+            </div>
+        </div>
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="control">
+                <div class="select is-fullwidth">
+                    <select name="epi_type" aria-label="Filtrar por tipo de EPI">
+                        <option value="" {% if not type_filter %}selected{% endif %}>Todos os tipos</option>
+                        {% for t in epi_types %}
+                            <option value="{{ t.pk }}" {% if type_filter == t.pk|stringformat:"s" %}selected{% endif %}>{{ t.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="control">
+                <div class="select is-fullwidth">
+                    <select name="ca_status" aria-label="Validade do CA">
+                        <option value="" {% if not ca_status_filter %}selected{% endif %}>Qualquer validade do CA</option>
+                        <option value="valid" {% if ca_status_filter == 'valid' %}selected{% endif %}>CA Válido</option>
+                        <option value="expired" {% if ca_status_filter == 'expired' %}selected{% endif %}>CA Vencido</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="column is-12-tablet is-2-desktop">
+            <button type="submit" class="button is-link is-light is-fullwidth">Filtrar</button>
+        </div>
+        {% if search_query or type_filter or ca_status_filter %}
+            <div class="column is-12 pt-0">
+                <a href="{% url 'safety:epi_list' %}" class="is-size-7 has-text-grey">Limpar filtros aplicados</a>
+            </div>
+        {% endif %}
+    </form>
+</div>
+
+<div class="box">
+    {% if epis %}
+        <div class="table-container">
+            <table class="table is-fullwidth is-hoverable">
+                <thead>
+                    <tr>
+                        {% sort_th 'material' 'Material (EPI)' %}
+                        {% sort_th 'ca' 'CA / Validade' %}
+                        {% sort_th 'type' 'Tipo' %}
+                        {% sort_th 'manufacturer' 'Tamanho / Fabricante' %}
+                        <th class="has-text-right">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for epi in epis %}
+                        <tr>
+                            <td class="is-vcentered">
+                                <a href="{% url 'safety:epi_detail' epi.pk %}" class="has-text-weight-medium has-text-dark">
+                                    {{ epi.material.name }}
+                                </a>
+                                {% if epi.risk_type %}
+                                    <p class="is-size-7 has-text-grey">Risco: {{ epi.risk_type }}</p>
+                                {% endif %}
+                            </td>
+                            <td class="is-vcentered">
+                                <span class="tag is-link is-light has-text-weight-semibold">CA {{ epi.ca_number }}</span>
+                                {% if epi.ca_expiration_date %}
+                                    <p class="is-size-7 mt-1 {% if epi.is_ca_expired %}has-text-danger has-text-weight-semibold{% else %}has-text-grey{% endif %}">
+                                        Val.: {{ epi.ca_expiration_date|date:"d/m/Y" }}{% if epi.is_ca_expired %} (Vencido){% endif %}
+                                    </p>
+                                {% endif %}
+                            </td>
+                            <td class="is-vcentered">
+                                <span class="tag is-info is-light">{{ epi.epi_type.name }}</span>
+                            </td>
+                            <td class="is-vcentered is-size-7">
+                                <p>{{ epi.size|default:"—" }}</p>
+                                {% if epi.manufacturer %}<p class="has-text-grey">{{ epi.manufacturer }}</p>{% endif %}
+                            </td>
+                            <td class="has-text-right is-vcentered">
+                                <div class="buttons is-right are-small">
+                                    <a href="{% url 'safety:epi_detail' epi.pk %}" class="button is-light">Ver</a>
+                                    {% if perms.safety.change_epiprofile %}
+                                        <a href="{% url 'safety:epi_by_material' epi.material.pk %}" class="button is-light">Editar</a>
+                                    {% endif %}
+                                    {% if perms.safety.delete_epiprofile %}
+                                        <a href="{% url 'safety:epi_delete' epi.pk %}" class="button is-danger is-light">Excluir</a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include 'partials/pagination.html' %}
+    {% else %}
+        <div class="has-text-centered py-6">
+            <p class="title is-5 has-text-grey mb-2">Nenhum EPI cadastrado</p>
+            <p class="is-size-6 has-text-grey-light">
+                Configure uma categoria com <strong>EPI</strong> e cadastre um material vinculado a ela.
+            </p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

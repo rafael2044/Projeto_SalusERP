@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+
+{% block title %}Acesso Negado · SalusERP{% endblock %}
+
+{% block content %}
+<div class="columns is-centered mt-6">
+    <div class="column is-12-tablet is-6-desktop">
+        <div class="box p-6 has-text-centered">
+            <span class="tag is-danger is-light is-medium mb-4">Erro 403</span>
+            <h1 class="title is-3 mb-3">Acesso negado</h1>
+            <p class="subtitle is-6 has-text-grey mb-5">
+                Você não possui permissão para acessar esta página ou executar esta ação.
+                Caso precise de acesso, solicite ao administrador a inclusão no grupo adequado.
+            </p>
+            <div class="buttons is-centered">
+                <a href="{% url 'core:dashboard' %}" class="button is-link">
+                    Voltar ao Dashboard
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

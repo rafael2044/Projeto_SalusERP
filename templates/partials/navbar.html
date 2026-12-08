@@ -1,0 +1,285 @@
+<nav class="navbar is-white is-minimal" role="navigation" aria-label="Navegação principal">
+    <div class="container">
+        <div class="navbar-brand">
+            <a class="navbar-item has-text-weight-semibold is-size-5" href="{% url 'core:dashboard' %}">
+                Estoque
+            </a>
+
+            <a role="button" class="navbar-burger" aria-label="menu" aria-expanded="false" data-target="mainNavbar">
+                <span aria-hidden="true"></span>
+                <span aria-hidden="true"></span>
+                <span aria-hidden="true"></span>
+                <span aria-hidden="true"></span>
+            </a>
+        </div>
+
+        <div id="mainNavbar" class="navbar-menu">
+            <div class="navbar-start">
+                <a class="navbar-item {% if request.resolver_match.app_name == 'core' %}has-text-weight-semibold has-text-link{% endif %}"
+                   href="{% url 'core:dashboard' %}">
+                    Dashboard
+                </a>
+
+                {% if perms.core.access_materiais_page or perms.core.access_categorias_page or perms.core.access_unidades_page or perms.core.access_fornecedores_page or perms.core.access_almoxarifados_page or perms.core.access_setores_page or perms.core.access_entrada_materiais_page or perms.core.access_saida_materiais_page or perms.core.access_transferencia_materiais_page or perms.core.access_emprestimos_page or perms.core.access_pedidos_compra_page or perms.core.access_pedidos_page or perms.core.access_atendimento_pedidos_page or perms.core.access_saldos_page or perms.core.access_inventario_page or perms.core.access_movimentacoes_page %}
+                    <div class="navbar-item has-dropdown is-hoverable">
+                        <a class="navbar-link {% if request.resolver_match.app_name == 'materials' or request.resolver_match.app_name == 'suppliers' or request.resolver_match.app_name == 'warehouses' or request.resolver_match.app_name == 'inventory' and request.resolver_match.url_name != 'reports' %}has-text-weight-semibold has-text-link{% endif %}">
+                            Suprimentos
+                        </a>
+                        <div class="navbar-dropdown">
+                            {% if perms.core.access_materiais_page %}
+                                <a class="navbar-item {% if request.resolver_match.app_name == 'materials' and 'category' not in request.resolver_match.url_name and 'unit' not in request.resolver_match.url_name %}has-text-weight-semibold has-text-link{% endif %}"
+                                   href="{% url 'materials:list' %}">
+                                    Materiais
+                                </a>
+                            {% endif %}
+
+                            {% if perms.core.access_categorias_page %}
+                                <a class="navbar-item {% if request.resolver_match.app_name == 'materials' and 'category' in request.resolver_match.url_name %}has-text-weight-semibold has-text-link{% endif %}"
+                                   href="{% url 'materials:category_list' %}">
+                                    Categorias
+                                </a>
+                            {% endif %}
+
+                            {% if perms.core.access_unidades_page %}
+                                <a class="navbar-item {% if request.resolver_match.app_name == 'materials' and 'unit' in request.resolver_match.url_name %}has-text-weight-semibold has-text-link{% endif %}"
+                                   href="{% url 'materials:unit_list' %}">
+                                    Unidades de Medida
+                                </a>
+                            {% endif %}
+
+                            {% if perms.core.access_fornecedores_page %}
+                                <a class="navbar-item {% if request.resolver_match.app_name == 'suppliers' %}has-text-weight-semibold has-text-link{% endif %}"
+                                   href="{% url 'suppliers:list' %}">
+                                    Fornecedores
+                                </a>
+                            {% endif %}
+
+                            {% if perms.core.access_almoxarifados_page %}
+                                <a class="navbar-item {% if request.resolver_match.app_name == 'warehouses' %}has-text-weight-semibold has-text-link{% endif %}"
+                                   href="{% url 'warehouses:list' %}">
+                                    Almoxarifados
+                                </a>
+                            {% endif %}
+
+                            {% if perms.core.access_setores_page %}
+                                <a class="navbar-item {% if request.resolver_match.app_name == 'inventory' and 'costcenter' in request.resolver_match.url_name %}has-text-weight-semibold has-text-link{% endif %}"
+                                   href="{% url 'inventory:costcenter_list' %}">
+                                    Setores
+                                </a>
+                            {% endif %}
+
+                            {% if perms.core.access_materiais_page or perms.core.access_categorias_page or perms.core.access_unidades_page or perms.core.access_fornecedores_page or perms.core.access_almoxarifados_page or perms.core.access_setores_page %}
+                                {% if perms.core.access_entrada_materiais_page or perms.core.access_saida_materiais_page or perms.core.access_transferencia_materiais_page or perms.core.access_pedidos_page or perms.core.access_atendimento_pedidos_page or perms.core.access_saldos_page or perms.core.access_movimentacoes_page %}
+                                    <hr class="navbar-divider">
+                                {% endif %}
+                            {% endif %}
+
+                            {% if perms.core.access_entrada_materiais_page %}
+                                <a class="navbar-item {% if request.resolver_match.app_name == 'inventory' and request.resolver_match.url_name == 'entry' %}has-text-weight-semibold has-text-link{% endif %}"
+                                   href="{% url 'inventory:entry' %}">
+                                    Entrada de Materiais
+                                </a>
+                            {% endif %}
+
+                            {% if perms.core.access_saida_materiais_page %}
+                                <a class="navbar-item {% if request.resolver_match.app_name == 'inventory' and request.resolver_match.url_name == 'exit' %}has-text-weight-semibold has-text-link{% endif %}"
+                                   href="{% url 'inventory:exit' %}">
+                                    Saída de Materiais
+                                </a>
+                            {% endif %}
+
+                            {% if perms.core.access_transferencia_materiais_page %}
+                                <a class="navbar-item {% if request.resolver_match.app_name == 'inventory' and request.resolver_match.url_name == 'transfer' %}has-text-weight-semibold has-text-link{% endif %}"
+                                   href="{% url 'inventory:transfer' %}">
+                                    Transferência de Materiais
+                                </a>
+                            {% endif %}
+
+                            {% if perms.core.access_entrada_materiais_page or perms.core.access_saida_materiais_page or perms.core.access_transferencia_materiais_page %}
+                                {% if perms.core.access_emprestimos_page or perms.core.access_pedidos_compra_page or perms.core.access_pedidos_page or perms.core.access_atendimento_pedidos_page or perms.core.access_saldos_page or perms.core.access_movimentacoes_page %}
+                                    <hr class="navbar-divider">
+                                {% endif %}
+                            {% endif %}
+
+                            {% if perms.core.access_pedidos_compra_page %}
+                                <a class="navbar-item {% if request.resolver_match.app_name == 'inventory' and 'purchase_order' in request.resolver_match.url_name %}has-text-weight-semibold has-text-link{% endif %}"
+                                   href="{% url 'inventory:purchase_order_list' %}">
+                                    Pedidos de Compra
+                                </a>
+                            {% endif %}
+
+                            {% if perms.core.access_emprestimos_page %}
+                                <a class="navbar-item {% if request.resolver_match.app_name == 'inventory' and request.resolver_match.url_name == 'loan_list' %}has-text-weight-semibold has-text-link{% endif %}"
+                                   href="{% url 'inventory:loan_list' %}">
+                                    Empréstimos
+                                </a>
+                            {% endif %}
+
+                            {% if perms.core.access_pedidos_page %}
+                                <a class="navbar-item {% if request.resolver_match.app_name == 'inventory' and 'request_' in request.resolver_match.url_name %}has-text-weight-semibold has-text-link{% endif %}"
+                                   href="{% url 'inventory:request_list' %}">
+                                    Pedidos
+                                </a>
+                            {% endif %}
+
+                            {% if perms.core.access_atendimento_pedidos_page %}
+                                <a class="navbar-item {% if request.resolver_match.app_name == 'inventory' and 'fulfillment' in request.resolver_match.url_name %}has-text-weight-semibold has-text-link{% endif %}"
+                                   href="{% url 'inventory:fulfillment_list' %}">
+                                    Atendimento
+                                </a>
+                            {% endif %}
+
+                            {% if perms.core.access_saldos_page %}
+                                <a class="navbar-item {% if request.resolver_match.app_name == 'inventory' and request.resolver_match.url_name == 'balance_list' %}has-text-weight-semibold has-text-link{% endif %}"
+                                   href="{% url 'inventory:balance_list' %}">
+                                    Saldos
+                                </a>
+                            {% endif %}
+
+                            {% if perms.core.access_inventario_page %}
+                                <a class="navbar-item {% if request.resolver_match.app_name == 'inventory' and 'inventory_' in request.resolver_match.url_name %}has-text-weight-semibold has-text-link{% endif %}"
+                                   href="{% url 'inventory:inventory_list' %}">
+                                    Inventário
+                                    {% if inventory_lock and inventory_lock.has_active %}
+                                        <span class="tag is-warning is-light is-small ml-2">Ativo</span>
+                                    {% endif %}
+                                </a>
+                            {% endif %}
+
+                            {% if perms.core.access_movimentacoes_page %}
+                                <a class="navbar-item {% if request.resolver_match.app_name == 'inventory' and 'movement_' in request.resolver_match.url_name %}has-text-weight-semibold has-text-link{% endif %}"
+                                   href="{% url 'inventory:movement_list' %}">
+                                    Movimentações
+                                </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endif %}
+
+                {% if perms.core.access_medicamentos_page or perms.core.access_grupos_farmacologicos_page or perms.core.access_formas_farmaceuticas_page or perms.core.access_epis_page or perms.core.access_tipos_epi_page or perms.core.access_ti_materiais_page or perms.core.access_ti_patrimonio_page or perms.core.access_ti_tipos_page %}
+                    <div class="navbar-item has-dropdown is-hoverable">
+                        <a class="navbar-link {% if request.resolver_match.app_name == 'pharmacy' or request.resolver_match.app_name == 'safety' or request.resolver_match.app_name == 'it_assets' %}has-text-weight-semibold has-text-link{% endif %}">
+                            Complementares
+                        </a>
+                        <div class="navbar-dropdown">
+                            {% if perms.core.access_medicamentos_page or perms.core.access_grupos_farmacologicos_page or perms.core.access_formas_farmaceuticas_page %}
+                                <div class="navbar-item is-size-7 has-text-grey has-text-weight-semibold py-1">Farmácia</div>
+                                {% if perms.core.access_medicamentos_page %}
+                                    <a class="navbar-item {% if request.resolver_match.app_name == 'pharmacy' and 'medication' in request.resolver_match.url_name %}has-text-weight-semibold has-text-link{% endif %}"
+                                       href="{% url 'pharmacy:medication_list' %}">
+                                        Medicamentos
+                                    </a>
+                                {% endif %}
+                                {% if perms.core.access_grupos_farmacologicos_page %}
+                                    <a class="navbar-item {% if request.resolver_match.app_name == 'pharmacy' and 'group' in request.resolver_match.url_name %}has-text-weight-semibold has-text-link{% endif %}"
+                                       href="{% url 'pharmacy:group_list' %}">
+                                        Grupos Farmacológicos
+                                    </a>
+                                {% endif %}
+                                {% if perms.core.access_formas_farmaceuticas_page %}
+                                    <a class="navbar-item {% if request.resolver_match.app_name == 'pharmacy' and 'form' in request.resolver_match.url_name %}has-text-weight-semibold has-text-link{% endif %}"
+                                       href="{% url 'pharmacy:form_list' %}">
+                                        Formas Farmacêuticas
+                                    </a>
+                                {% endif %}
+                            {% endif %}
+
+                            {% if perms.core.access_medicamentos_page or perms.core.access_grupos_farmacologicos_page or perms.core.access_formas_farmaceuticas_page %}
+                                {% if perms.core.access_epis_page or perms.core.access_tipos_epi_page or perms.core.access_ti_materiais_page or perms.core.access_ti_patrimonio_page or perms.core.access_ti_tipos_page %}
+                                    <hr class="navbar-divider">
+                                {% endif %}
+                            {% endif %}
+
+                            {% if perms.core.access_epis_page or perms.core.access_tipos_epi_page %}
+                                <div class="navbar-item is-size-7 has-text-grey has-text-weight-semibold py-1">Segurança / EPI</div>
+                                {% if perms.core.access_epis_page %}
+                                    <a class="navbar-item {% if request.resolver_match.app_name == 'safety' and 'epi_' in request.resolver_match.url_name %}has-text-weight-semibold has-text-link{% endif %}"
+                                       href="{% url 'safety:epi_list' %}">
+                                        EPIs
+                                    </a>
+                                {% endif %}
+                                {% if perms.core.access_tipos_epi_page %}
+                                    <a class="navbar-item {% if request.resolver_match.app_name == 'safety' and 'type_' in request.resolver_match.url_name %}has-text-weight-semibold has-text-link{% endif %}"
+                                       href="{% url 'safety:type_list' %}">
+                                        Tipos de EPI
+                                    </a>
+                                {% endif %}
+                            {% endif %}
+
+                            {% if perms.core.access_epis_page or perms.core.access_tipos_epi_page %}
+                                {% if perms.core.access_ti_materiais_page or perms.core.access_ti_patrimonio_page or perms.core.access_ti_tipos_page %}
+                                    <hr class="navbar-divider">
+                                {% endif %}
+                            {% endif %}
+
+                            {% if perms.core.access_ti_materiais_page or perms.core.access_ti_patrimonio_page or perms.core.access_ti_tipos_page %}
+                                <div class="navbar-item is-size-7 has-text-grey has-text-weight-semibold py-1">T.I. e Patrimônio</div>
+                                {% if perms.core.access_ti_materiais_page %}
+                                    <a class="navbar-item {% if request.resolver_match.app_name == 'it_assets' and 'item_' in request.resolver_match.url_name %}has-text-weight-semibold has-text-link{% endif %}"
+                                       href="{% url 'it_assets:item_list' %}">
+                                        Materiais de T.I.
+                                    </a>
+                                {% endif %}
+                                {% if perms.core.access_ti_patrimonio_page %}
+                                    <a class="navbar-item {% if request.resolver_match.app_name == 'it_assets' and 'asset_' in request.resolver_match.url_name %}has-text-weight-semibold has-text-link{% endif %}"
+                                       href="{% url 'it_assets:asset_list' %}">
+                                        Patrimônio / Nº de Série
+                                    </a>
+                                {% endif %}
+                                {% if perms.core.access_ti_tipos_page %}
+                                    <a class="navbar-item {% if request.resolver_match.app_name == 'it_assets' and 'type_' in request.resolver_match.url_name %}has-text-weight-semibold has-text-link{% endif %}"
+                                       href="{% url 'it_assets:type_list' %}">
+                                        Tipos de Item de T.I.
+                                    </a>
+                                {% endif %}
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endif %}
+
+                {% if perms.core.access_relatorios_page %}
+                    <a class="navbar-item {% if request.resolver_match.app_name == 'inventory' and request.resolver_match.url_name == 'reports' %}has-text-weight-semibold has-text-link{% endif %}"
+                       href="{% url 'inventory:reports' %}">
+                        Relatórios
+                    </a>
+                {% endif %}
+
+                {% if perms.core.access_usuarios_page or perms.core.access_grupos_page %}
+                    <div class="navbar-item has-dropdown is-hoverable">
+                        <a class="navbar-link {% if request.resolver_match.app_name == 'accounts' %}has-text-weight-semibold has-text-link{% endif %}">
+                            Acessos
+                        </a>
+                        <div class="navbar-dropdown">
+                            {% if perms.core.access_usuarios_page %}
+                                <a class="navbar-item {% if request.resolver_match.app_name == 'accounts' and 'user_' in request.resolver_match.url_name %}has-text-weight-semibold has-text-link{% endif %}"
+                                   href="{% url 'accounts:user_list' %}">
+                                    Usuários
+                                </a>
+                            {% endif %}
+                            {% if perms.core.access_grupos_page %}
+                                <a class="navbar-item {% if request.resolver_match.app_name == 'accounts' and 'group_' in request.resolver_match.url_name %}has-text-weight-semibold has-text-link{% endif %}"
+                                   href="{% url 'accounts:group_list' %}">
+                                    Grupos de Acesso
+                                </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+
+            <div class="navbar-end">
+                <div class="navbar-item">
+                    <span class="is-size-7 has-text-grey mr-3">
+                        {{ user.get_full_name|default:user.username }}
+                    </span>
+                    <form method="post" action="{% url 'logout' %}">
+                        {% csrf_token %}
+                        <button type="submit" class="button is-light is-small">
+                            Sair
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</nav>

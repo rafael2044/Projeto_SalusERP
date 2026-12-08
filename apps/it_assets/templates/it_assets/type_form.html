@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if object %}Editar Tipo de Item de T.I.{% else %}Novo Tipo de Item de T.I.{% endif %} · SalusERP{% endblock %}
+
+{% block content %}
+<div class="columns is-centered">
+    <div class="column is-12-tablet is-7-desktop">
+        <div class="level mb-5">
+            <div class="level-left">
+                <h1 class="title is-3 mb-1">{% if object %}Editar Tipo de Item de T.I.{% else %}Novo Tipo de Item de T.I.{% endif %}</h1>
+            </div>
+            <div class="level-right">
+                <a href="{% url 'it_assets:type_list' %}" class="button is-light">Voltar</a>
+            </div>
+        </div>
+        <div class="box">
+            <form method="post" novalidate>
+                {% csrf_token %}
+                <div class="field">
+                    <label class="label is-small" for="{{ form.name.id_for_label }}">{{ form.name.label }} <span class="has-text-danger">*</span></label>
+                    <div class="control">{{ form.name }}</div>
+                    {% for error in form.name.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                </div>
+                <div class="field mt-4">
+                    <label class="label is-small" for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>
+                    <div class="control">{{ form.description }}</div>
+                </div>
+                <div class="field mt-4">
+                    <label class="checkbox">{{ form.is_active }} <span class="ml-1">Tipo ativo</span></label>
+                </div>
+                <hr>
+                <div class="buttons is-right">
+                    <a href="{% url 'it_assets:type_list' %}" class="button is-light">Cancelar</a>
+                    <button type="submit" class="button is-link">{% if object %}Salvar alterações{% else %}Cadastrar tipo{% endif %}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

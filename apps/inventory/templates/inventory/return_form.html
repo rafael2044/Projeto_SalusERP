@@ -1,0 +1,303 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Devolução de Materiais · SalusERP{% endblock %}
+
+{% block content %}
+<div class="columns is-centered">
+    <div class="column is-12-tablet is-10-desktop">
+        <div class="level mb-5">
+            <div class="level-left">
+                <div>
+                    <h1 class="title is-3 mb-1">Devolução de Materiais</h1>
+                    <p class="subtitle is-6 has-text-grey">
+                        Registre a devolução de materiais de um setor/centro de custo de volta ao almoxarifado.
+                    </p>
+                </div>
+            </div>
+            <div class="level-right">
+                <a href="{% url 'inventory:movement_list' %}" class="button is-light">Voltar</a>
+            </div>
+        </div>
+
+        {% include 'inventory/_inventory_lock_banner.html' %}
+
+        <form method="post" novalidate
+              data-confirm-title="Confirmar Devolução de Materiais"
+              data-confirm-message="Deseja confirmar esta devolução? As quantidades informadas retornarão ao saldo do almoxarifado de destino."
+              data-confirm-button="Sim, confirmar devolução"
+              data-confirm-btn-class="is-link">
+            {% csrf_token %}
+
+            {% if form.non_field_errors or formset.non_form_errors %}
+                <div class="notification is-danger is-light is-size-7 mb-4">
+                    {% for error in form.non_field_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                    {% for error in formset.non_form_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <div class="box p-5 mb-5">
+                <h2 class="title is-5 mb-4">Dados da Devolução</h2>
+                <div class="columns is-multiline">
+                    <div class="column is-12-mobile is-6-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.cost_center.id_for_label }}">
+                                {{ form.cost_center.label }} <span class="has-text-danger">*</span>
+                            </label>
+                            <div class="control">
+                                <div class="select is-fullwidth">
+                                    {{ form.cost_center }}
+                                </div>
+                            </div>
+                            {% for error in form.cost_center.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-mobile is-6-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.destination_warehouse.id_for_label }}">
+                                {{ form.destination_warehouse.label }} <span class="has-text-danger">*</span>
+                            </label>
+                            <div class="control">
+                                <div class="select is-fullwidth">
+                                    {{ form.destination_warehouse }}
+                                </div>
+                            </div>
+                            {% for error in form.destination_warehouse.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-mobile is-6-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.recipient.id_for_label }}">
+                                {{ form.recipient.label }}
+                            </label>
+                            <div class="control">{{ form.recipient }}</div>
+                            {% for error in form.recipient.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-mobile is-6-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.document_number.id_for_label }}">
+                                {{ form.document_number.label }}
+                            </label>
+                            <div class="control">{{ form.document_number }}</div>
+                            {% for error in form.document_number.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.notes.id_for_label }}">
+                                {{ form.notes.label }}
+                            </label>
+                            <div class="control">{{ form.notes }}</div>
+                            {% for error in form.notes.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="box p-5">
+                <div class="level mb-4">
+                    <div class="level-left">
+                        <h2 class="title is-5 mb-0">Materiais Devolvidos</h2>
+                    </div>
+                    <div class="level-right">
+                        <button type="button" class="button is-link is-light is-small" id="add-item-btn">
+                            + Adicionar material
+                        </button>
+                    </div>
+                </div>
+
+                {{ formset.management_form }}
+
+                <div id="items-container">
+                    {% for item_form in formset %}
+                        <div class="box is-shadowless mb-3 p-4 item-row {% if item_form.DELETE.value %}is-hidden{% endif %}" style="border: 1px solid #e5e7eb; background-color: #fcfcfd;">
+                            <div class="is-hidden">{{ item_form.DELETE }}</div>
+                            <div class="columns is-multiline is-vcentered is-variable is-2">
+                                <div class="column is-12-tablet is-4-desktop">
+                                    <div class="field">
+                                        <label class="label is-small">Material <span class="has-text-danger">*</span></label>
+                                        {% include 'inventory/_material_search_field.html' with field=item_form.material %}
+                                        {% for error in item_form.material.errors %}
+                                            <p class="help is-danger">{{ error }}</p>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+
+                                <div class="column is-6-tablet is-2-desktop">
+                                    <div class="field">
+                                        <label class="label is-small">
+                                            Qtd. <span class="has-text-grey item-unit-label"></span> <span class="has-text-danger">*</span>
+                                        </label>
+                                        <div class="control">{{ item_form.quantity }}</div>
+                                        {% for error in item_form.quantity.errors %}
+                                            <p class="help is-danger">{{ error }}</p>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+
+                                <div class="column is-6-tablet is-2-desktop item-batch-wrapper is-hidden">
+                                    <div class="field">
+                                        <label class="label is-small">Lote <span class="has-text-danger">*</span></label>
+                                        <div class="control">{{ item_form.batch_number }}</div>
+                                        {% for error in item_form.batch_number.errors %}
+                                            <p class="help is-danger">{{ error }}</p>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+
+                                <div class="column is-6-tablet is-3-desktop item-expiration-wrapper is-hidden">
+                                    <div class="field">
+                                        <label class="label is-small">Validade <span class="has-text-danger">*</span></label>
+                                        <div class="control">{{ item_form.expiration_date }}</div>
+                                        {% for error in item_form.expiration_date.errors %}
+                                            <p class="help is-danger">{{ error }}</p>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+
+                                <div class="column is-narrow has-text-right">
+                                    <button type="button" class="button is-danger is-light is-small remove-item-btn">
+                                        Remover
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+
+                <hr>
+
+                <div class="buttons is-right">
+                    <a href="{% url 'inventory:movement_list' %}" class="button is-light">Cancelar</a>
+                    <button type="submit" class="button is-info">Registrar devolução</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<template id="empty-item-template">
+    <div class="box is-shadowless mb-3 p-4 item-row" style="border: 1px solid #e5e7eb; background-color: #fcfcfd;">
+        <div class="is-hidden">{{ formset.empty_form.DELETE }}</div>
+        <div class="columns is-multiline is-vcentered is-variable is-2">
+            <div class="column is-12-tablet is-4-desktop">
+                <div class="field">
+                    <label class="label is-small">Material <span class="has-text-danger">*</span></label>
+                    {% include 'inventory/_material_search_field.html' with field=formset.empty_form.material %}
+                </div>
+            </div>
+            <div class="column is-6-tablet is-2-desktop">
+                <div class="field">
+                    <label class="label is-small">
+                        Qtd. <span class="has-text-grey item-unit-label"></span> <span class="has-text-danger">*</span>
+                    </label>
+                    <div class="control">{{ formset.empty_form.quantity }}</div>
+                </div>
+            </div>
+            <div class="column is-6-tablet is-2-desktop item-batch-wrapper is-hidden">
+                <div class="field">
+                    <label class="label is-small">Lote <span class="has-text-danger">*</span></label>
+                    <div class="control">{{ formset.empty_form.batch_number }}</div>
+                </div>
+            </div>
+            <div class="column is-6-tablet is-3-desktop item-expiration-wrapper is-hidden">
+                <div class="field">
+                    <label class="label is-small">Validade <span class="has-text-danger">*</span></label>
+                    <div class="control">{{ formset.empty_form.expiration_date }}</div>
+                </div>
+            </div>
+            <div class="column is-narrow has-text-right">
+                <button type="button" class="button is-danger is-light is-small remove-item-btn">
+                    Remover
+                </button>
+            </div>
+        </div>
+    </div>
+</template>
+
+{{ selected_materials_map|json_script:"selected-materials-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/material_autocomplete.js' %}"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const container = document.getElementById('items-container');
+        const addBtn = document.getElementById('add-item-btn');
+        const template = document.getElementById('empty-item-template');
+        const totalFormsInput = document.getElementById('id_items-TOTAL_FORMS');
+        const selectedMap = JSON.parse(document.getElementById('selected-materials-data').textContent);
+        const searchUrl = "{% url 'materials:search_api' %}";
+
+        function bindRow(row) {
+            const batchWrapper = row.querySelector('.item-batch-wrapper');
+            const expirationWrapper = row.querySelector('.item-expiration-wrapper');
+            const batchInput = row.querySelector('input[name$="-batch_number"]');
+            const expirationInput = row.querySelector('input[name$="-expiration_date"]');
+            const unitLabel = row.querySelector('.item-unit-label');
+            const removeBtn = row.querySelector('.remove-item-btn');
+            const deleteCheckbox = row.querySelector('input[name$="-DELETE"]');
+
+            window.initMaterialAutocomplete({
+                row,
+                searchUrl,
+                selectedMap,
+                onSelect: (material) => {
+                    if (!material) {
+                        batchWrapper.classList.add('is-hidden');
+                        expirationWrapper.classList.add('is-hidden');
+                        if (unitLabel) unitLabel.textContent = '';
+                        return;
+                    }
+                    if (unitLabel) unitLabel.textContent = `(${material.unit})`;
+                    batchWrapper.classList.toggle('is-hidden', !material.track_batch);
+                    expirationWrapper.classList.toggle('is-hidden', !material.track_expiration);
+                    if (!material.track_batch && batchInput) batchInput.value = '';
+                    if (!material.track_expiration && expirationInput) expirationInput.value = '';
+                },
+            });
+
+            if (removeBtn) {
+                removeBtn.addEventListener('click', () => {
+                    const visibleRows = container.querySelectorAll('.item-row:not(.is-hidden)');
+                    if (visibleRows.length <= 1) return;
+                    if (deleteCheckbox) deleteCheckbox.checked = true;
+                    row.classList.add('is-hidden');
+                });
+            }
+        }
+
+        container.querySelectorAll('.item-row').forEach(bindRow);
+
+        addBtn.addEventListener('click', () => {
+            const formIndex = Number(totalFormsInput.value);
+            const html = template.innerHTML.replaceAll('__prefix__', String(formIndex));
+            const wrapper = document.createElement('div');
+            wrapper.innerHTML = html.trim();
+            const newRow = wrapper.firstElementChild;
+            container.appendChild(newRow);
+            totalFormsInput.value = String(formIndex + 1);
+            bindRow(newRow);
+        });
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,162 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ it_item.material.name }} · Materiais de T.I.{% endblock %}
+
+{% block content %}
+<div class="level mb-5">
+    <div class="level-left">
+        <div>
+            <h1 class="title is-3 mb-1">{{ it_item.material.name }}</h1>
+            <p class="subtitle is-6 has-text-grey">
+                {{ it_item.item_type.name }}
+                {% if it_item.brand %} · {{ it_item.brand }}{% endif %}
+                {% if it_item.model_name %} · {{ it_item.model_name }}{% endif %}
+            </p>
+        </div>
+    </div>
+    <div class="level-right">
+        <div class="buttons">
+            <a href="{% url 'it_assets:item_list' %}" class="button is-light">Voltar</a>
+            {% if perms.core.access_materiais_page %}
+                <a href="{% url 'materials:detail' it_item.material.pk %}" class="button is-light">Ver material no estoque</a>
+            {% endif %}
+            {% if perms.it_assets.change_itmaterialprofile %}
+                <a href="{% url 'it_assets:item_by_material' it_item.material.pk %}" class="button is-link is-light">Editar</a>
+            {% endif %}
+            {% if perms.it_assets.delete_itmaterialprofile %}
+                <a href="{% url 'it_assets:item_delete' it_item.pk %}" class="button is-danger is-light">Excluir</a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="box mb-5">
+    <h2 class="title is-5 mb-4">Especificações Técnicas</h2>
+    <div class="columns is-multiline">
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Tipo</p>
+            <p><span class="tag is-info is-light">{{ it_item.item_type.name }}</span></p>
+        </div>
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Marca / Fabricante</p>
+            <p>{{ it_item.brand|default:"—" }}</p>
+        </div>
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Modelo</p>
+            <p>{{ it_item.model_name|default:"—" }}</p>
+        </div>
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Part Number</p>
+            <p>{{ it_item.part_number|default:"—" }}</p>
+        </div>
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Voltagem</p>
+            <p>{{ it_item.get_voltage_display }}</p>
+        </div>
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Garantia Padrão</p>
+            <p>{% if it_item.warranty_months %}{{ it_item.warranty_months }} meses{% else %}—{% endif %}</p>
+        </div>
+        {% if it_item.technical_specs %}
+            <div class="column is-12">
+                <p class="heading has-text-grey">Especificações / Compatibilidade</p>
+                <p>{{ it_item.technical_specs|linebreaksbr }}</p>
+            </div>
+        {% endif %}
+        {% if it_item.notes %}
+            <div class="column is-12">
+                <p class="heading has-text-grey">Observações</p>
+                <p>{{ it_item.notes|linebreaksbr }}</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="box">
+    <div class="level mb-4">
+        <div class="level-left">
+            <div>
+                <h2 class="title is-5 mb-1">Unidades Individuais (Patrimônio / Nº de Série)</h2>
+                <p class="is-size-7 has-text-grey">
+                    Saldo em estoque: <strong>{{ total_stock_display }} {{ it_item.material.unit }}</strong>
+                    · Patrimônios em estoque: <strong>{{ in_stock_assets_count }}</strong>
+                    · Em uso: <strong>{{ in_use_assets_count }}</strong>
+                </p>
+            </div>
+        </div>
+        {% if perms.core.access_ti_patrimonio_page and perms.it_assets.add_itassetunit %}
+            <div class="level-right">
+                <a href="{% url 'it_assets:asset_create' %}?profile={{ it_item.pk }}" class="button is-link is-small">
+                    + Cadastrar patrimônio / serial
+                </a>
+            </div>
+        {% endif %}
+    </div>
+
+    {% if asset_units %}
+        <div class="table-container">
+            <table class="table is-fullwidth is-hoverable is-narrow">
+                <thead>
+                    <tr>
+                        <th>Patrimônio</th>
+                        <th>Nº de Série</th>
+                        <th>Situação</th>
+                        <th>Localização / Responsável</th>
+                        {% if perms.it_assets.change_itassetunit or perms.it_assets.delete_itassetunit %}
+                            <th class="has-text-right">Ações</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for unit in asset_units %}
+                        <tr>
+                            <td class="is-vcentered">
+                                {% if unit.asset_tag %}
+                                    <span class="tag is-link is-light has-text-weight-semibold">{{ unit.asset_tag }}</span>
+                                {% else %}
+                                    <span class="has-text-grey-light">—</span>
+                                {% endif %}
+                            </td>
+                            <td class="is-vcentered is-size-7 has-text-weight-medium">{{ unit.serial_number|default:"—" }}</td>
+                            <td class="is-vcentered">
+                                {% if unit.status == 'IN_STOCK' %}
+                                    <span class="tag is-success is-light">{{ unit.get_status_display }}</span>
+                                {% elif unit.status == 'IN_USE' %}
+                                    <span class="tag is-info is-light">{{ unit.get_status_display }}</span>
+                                {% elif unit.status == 'MAINTENANCE' %}
+                                    <span class="tag is-warning is-light">{{ unit.get_status_display }}</span>
+                                {% else %}
+                                    <span class="tag is-light">{{ unit.get_status_display }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="is-vcentered is-size-7">
+                                {% if unit.assigned_to %}<p class="has-text-weight-medium">{{ unit.assigned_to }}</p>{% endif %}
+                                {% if unit.cost_center %}<p class="has-text-grey">Setor: {{ unit.cost_center.name }}</p>{% endif %}
+                                {% if unit.warehouse %}<p class="has-text-grey">Almox.: {{ unit.warehouse.name }}</p>{% endif %}
+                                {% if not unit.assigned_to and not unit.cost_center and not unit.warehouse %}<span class="has-text-grey-light">—</span>{% endif %}
+                            </td>
+                            {% if perms.it_assets.change_itassetunit or perms.it_assets.delete_itassetunit %}
+                                <td class="has-text-right is-vcentered">
+                                    <div class="buttons is-right are-small">
+                                        {% if unit.status != 'IN_STOCK' and perms.it_assets.change_itassetunit and perms.inventory.add_stockmovement %}
+                                            <a href="{% url 'it_assets:asset_return' unit.pk %}" class="button is-info is-light">Devolver ao estoque</a>
+                                        {% endif %}
+                                        {% if perms.it_assets.change_itassetunit %}
+                                            <a href="{% url 'it_assets:asset_update' unit.pk %}" class="button is-light">Editar</a>
+                                        {% endif %}
+                                        {% if perms.it_assets.delete_itassetunit %}
+                                            <a href="{% url 'it_assets:asset_delete' unit.pk %}" class="button is-danger is-light">Excluir</a>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            {% endif %}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p class="is-size-7 has-text-grey">Nenhuma unidade individual (patrimônio/serial) cadastrada para este item.</p>
+    {% endif %}
+</div>
+{% endblock %}

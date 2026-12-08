@@ -1,0 +1,144 @@
+{% extends 'base.html' %}
+{% load pagination_tags %}
+
+{% block title %}Pedidos de Compra · SalusERP{% endblock %}
+
+{% block content %}
+<div class="level mb-5">
+    <div class="level-left">
+        <div>
+            <h1 class="title is-3 mb-1">Pedidos de Compra</h1>
+            <p class="subtitle is-6 has-text-grey">
+                Emita pedidos de materiais para fornecedores (cadastrados ou novos) e acompanhe o recebimento.
+            </p>
+        </div>
+    </div>
+    {% if perms.inventory.add_purchaseorder %}
+        <div class="level-right">
+            <a href="{% url 'inventory:purchase_order_create' %}" class="button is-link">
+                + Novo pedido de compra
+            </a>
+        </div>
+    {% endif %}
+</div>
+
+<div class="box mb-5">
+    <form method="get" class="columns is-multiline is-vcentered is-variable is-2">
+        <div class="column is-12-tablet is-4-desktop">
+            <div class="control">
+                <input class="input" type="text" name="q" value="{{ search_query }}" placeholder="Nº do pedido, fornecedor, material...">
+            </div>
+        </div>
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="control">
+                <div class="select is-fullwidth">
+                    <select name="status" aria-label="Status">
+                        <option value="" {% if not status_filter %}selected{% endif %}>Todos os status</option>
+                        <option value="OPEN" {% if status_filter == 'OPEN' %}selected{% endif %}>Em aberto (Pendentes + Parciais)</option>
+                        <option value="PENDING" {% if status_filter == 'PENDING' %}selected{% endif %}>Pendentes</option>
+                        <option value="PARTIALLY_FULFILLED" {% if status_filter == 'PARTIALLY_FULFILLED' %}selected{% endif %}>Parcialmente Atendidos</option>
+                        <option value="FULFILLED" {% if status_filter == 'FULFILLED' %}selected{% endif %}>Atendidos</option>
+                        <option value="CANCELLED" {% if status_filter == 'CANCELLED' %}selected{% endif %}>Cancelados</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="control">
+                <div class="select is-fullwidth">
+                    <select name="supplier" aria-label="Fornecedor">
+                        <option value="" {% if not supplier_filter %}selected{% endif %}>Todos os fornecedores</option>
+                        {% for sup in suppliers %}
+                            <option value="{{ sup.pk }}" {% if supplier_filter == sup.pk|stringformat:"s" %}selected{% endif %}>{{ sup.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="column is-12-tablet is-2-desktop">
+            <button type="submit" class="button is-link is-light is-fullwidth">Filtrar</button>
+        </div>
+        {% if search_query or status_filter or supplier_filter %}
+            <div class="column is-12 pt-0">
+                <a href="{% url 'inventory:purchase_order_list' %}" class="is-size-7 has-text-grey">Limpar filtros aplicados</a>
+            </div>
+        {% endif %}
+    </form>
+</div>
+
+<div class="box">
+    {% if orders %}
+        <div class="table-container">
+            <table class="table is-fullwidth is-hoverable">
+                <thead>
+                    <tr>
+                        {% sort_th 'issue_date' 'Pedido / Emissão' %}
+                        {% sort_th 'supplier' 'Fornecedor' %}
+                        <th>Itens</th>
+                        {% sort_th 'status' 'Status' %}
+                        <th class="has-text-right">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for order in orders %}
+                        <tr>
+                            <td class="is-vcentered is-size-7">
+                                <p class="has-text-weight-semibold has-text-dark">PC #{{ order.pk }}</p>
+                                <p class="has-text-grey">{{ order.issue_date|date:"d/m/Y" }}</p>
+                                <p class="has-text-grey-light">Por {{ order.requested_by.username }}</p>
+                            </td>
+                            <td class="is-vcentered">
+                                <p class="has-text-weight-medium">{{ order.supplier.name }}</p>
+                            </td>
+                            <td class="is-vcentered is-size-7">
+                                {% for item in order.items.all|slice:":3" %}
+                                    <p>
+                                        {{ item.display_name }}
+                                        {% if item.is_unregistered %}<span class="tag is-warning is-light is-small">Novo</span>{% endif %}
+                                        <span class="has-text-grey">({{ item.fulfilled_quantity|floatformat:"-3" }} / {{ item.requested_quantity|floatformat:"-3" }}{% if item.material %} {{ item.material.unit }}{% endif %})</span>
+                                    </p>
+                                {% endfor %}
+                                {% if order.items.all|length > 3 %}
+                                    <p class="has-text-grey-light">+{{ order.items.all|length|add:"-3" }} item(ns)</p>
+                                {% endif %}
+                            </td>
+                            <td class="is-vcentered">
+                                {% if order.status == 'PENDING' %}
+                                    <span class="tag is-warning is-light">Pendente</span>
+                                {% elif order.status == 'PARTIALLY_FULFILLED' %}
+                                    <span class="tag is-info is-light">Parcialmente Atendido</span>
+                                {% elif order.status == 'FULFILLED' %}
+                                    <span class="tag is-success is-light">Atendido</span>
+                                {% else %}
+                                    <span class="tag is-danger is-light">Cancelado</span>
+                                {% endif %}
+                            </td>
+                            <td class="has-text-right is-vcentered">
+                                <div class="buttons is-right are-small">
+                                    {% if order.can_receive_entry and perms.core.access_entrada_materiais_page and perms.inventory.add_stockmovement %}
+                                        <a href="{% url 'inventory:entry' %}?entry_type=BY_ORDER&purchase_order={{ order.pk }}" class="button is-success is-light">
+                                            Dar entrada
+                                        </a>
+                                    {% endif %}
+                                    <a href="{% url 'inventory:purchase_order_print' order.pk %}" class="button is-light">Imprimir</a>
+                                    <a href="{% url 'inventory:purchase_order_detail' order.pk %}" class="button is-light">Detalhes</a>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include 'partials/pagination.html' %}
+    {% else %}
+        <div class="has-text-centered py-6">
+            <p class="title is-5 has-text-grey mb-2">Nenhum pedido de compra encontrado</p>
+            {% if perms.inventory.add_purchaseorder %}
+                <a href="{% url 'inventory:purchase_order_create' %}" class="button is-link is-light mt-3">
+                    Criar primeiro pedido de compra
+                </a>
+            {% endif %}
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,134 @@
+{% extends 'base.html' %}
+{% load pagination_tags %}
+
+{% block title %}Materiais de T.I. · SalusERP{% endblock %}
+
+{% block content %}
+<div class="level mb-5">
+    <div class="level-left">
+        <div>
+            <h1 class="title is-3 mb-1">Materiais de T.I.</h1>
+            <p class="subtitle is-6 has-text-grey">
+                Especificações técnicas e controle de patrimônio / número de série vinculados aos materiais de estoque.
+            </p>
+        </div>
+    </div>
+    <div class="level-right">
+        <div class="buttons">
+            {% if perms.core.access_ti_patrimonio_page %}
+                <a href="{% url 'it_assets:asset_list' %}" class="button is-light">Patrimônio / Nº de Série</a>
+            {% endif %}
+            {% if perms.core.access_ti_tipos_page %}
+                <a href="{% url 'it_assets:type_list' %}" class="button is-light">Tipos de Item</a>
+            {% endif %}
+            {% if perms.core.access_materiais_page and perms.materials.add_material %}
+                <a href="{% url 'materials:create' %}" class="button is-link">Novo material</a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% if pending_materials %}
+    <div class="notification is-warning is-light mb-5">
+        <p class="has-text-weight-semibold mb-2">
+            Materiais de T.I. aguardando cadastro complementar ({{ pending_materials|length }})
+        </p>
+        <div class="tags mb-0">
+            {% for mat in pending_materials %}
+                {% if perms.it_assets.add_itmaterialprofile %}
+                    <a href="{% url 'it_assets:item_by_material' mat.pk %}" class="tag is-warning is-medium">
+                        {{ mat.name }} · Completar cadastro →
+                    </a>
+                {% else %}
+                    <span class="tag is-warning is-medium">{{ mat.name }}</span>
+                {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+{% endif %}
+
+<div class="box mb-5">
+    <form method="get" class="columns is-multiline is-vcentered is-variable is-2">
+        <div class="column is-12-tablet is-6-desktop">
+            <div class="control">
+                <input class="input" type="text" name="q" value="{{ search_query }}" placeholder="Buscar por material, marca, modelo, part number...">
+            </div>
+        </div>
+        <div class="column is-6-tablet is-4-desktop">
+            <div class="control">
+                <div class="select is-fullwidth">
+                    <select name="item_type" aria-label="Filtrar por tipo">
+                        <option value="" {% if not type_filter %}selected{% endif %}>Todos os tipos</option>
+                        {% for t in item_types %}
+                            <option value="{{ t.pk }}" {% if type_filter == t.pk|stringformat:"s" %}selected{% endif %}>{{ t.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="column is-6-tablet is-2-desktop">
+            <button type="submit" class="button is-link is-light is-fullwidth">Filtrar</button>
+        </div>
+    </form>
+</div>
+
+<div class="box">
+    {% if it_items %}
+        <div class="table-container">
+            <table class="table is-fullwidth is-hoverable">
+                <thead>
+                    <tr>
+                        {% sort_th 'material' 'Material / Modelo' %}
+                        {% sort_th 'type' 'Tipo' %}
+                        {% sort_th 'brand' 'Marca / Part Number' %}
+                        {% sort_th 'units' 'Patrimônios' %}
+                        <th class="has-text-right">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in it_items %}
+                        <tr>
+                            <td class="is-vcentered">
+                                <a href="{% url 'it_assets:item_detail' item.pk %}" class="has-text-weight-medium has-text-dark">
+                                    {{ item.material.name }}
+                                </a>
+                                {% if item.model_name %}
+                                    <p class="is-size-7 has-text-grey">Modelo: {{ item.model_name }}</p>
+                                {% endif %}
+                            </td>
+                            <td class="is-vcentered"><span class="tag is-info is-light">{{ item.item_type.name }}</span></td>
+                            <td class="is-vcentered is-size-7">
+                                <p>{{ item.brand|default:"—" }}</p>
+                                {% if item.part_number %}<p class="has-text-grey">PN: {{ item.part_number }}</p>{% endif %}
+                            </td>
+                            <td class="is-vcentered">
+                                <span class="tag is-light">{{ item.units_count }} unid.</span>
+                                {% if item.requires_serial %}<span class="tag is-link is-light is-small ml-1">Serializado</span>{% endif %}
+                            </td>
+                            <td class="has-text-right is-vcentered">
+                                <div class="buttons is-right are-small">
+                                    <a href="{% url 'it_assets:item_detail' item.pk %}" class="button is-light">Ver</a>
+                                    {% if perms.it_assets.change_itmaterialprofile %}
+                                        <a href="{% url 'it_assets:item_by_material' item.material.pk %}" class="button is-light">Editar</a>
+                                    {% endif %}
+                                    {% if perms.it_assets.delete_itmaterialprofile %}
+                                        <a href="{% url 'it_assets:item_delete' item.pk %}" class="button is-danger is-light">Excluir</a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include 'partials/pagination.html' %}
+    {% else %}
+        <div class="has-text-centered py-6">
+            <p class="title is-5 has-text-grey mb-2">Nenhum material de T.I. cadastrado</p>
+            <p class="is-size-6 has-text-grey-light">
+                Configure uma categoria com <strong>Material / Equipamento de T.I.</strong> e cadastre um material vinculado a ela.
+            </p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

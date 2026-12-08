@@ -1,0 +1,190 @@
+{% extends 'base.html' %}
+{% load pagination_tags %}
+
+{% block title %}Usuários · SalusERP{% endblock %}
+
+{% block content %}
+<div class="level mb-5">
+    <div class="level-left">
+        <div>
+            <h1 class="title is-3 mb-1">Usuários</h1>
+            <p class="subtitle is-6 has-text-grey">
+                Gerencie as contas que acessam o sistema e seus grupos de permissões.
+            </p>
+        </div>
+    </div>
+    <div class="level-right">
+        <div class="buttons">
+            {% if perms.auth.change_user %}
+                <a href="{% url 'accounts:schedule_import' %}" class="button is-info is-light">
+                    Importar / Exportar Escalas
+                </a>
+            {% endif %}
+            {% if perms.core.access_grupos_page %}
+                <a href="{% url 'accounts:group_list' %}" class="button is-light">
+                    Grupos de acesso
+                </a>
+            {% endif %}
+            {% if perms.auth.add_user %}
+                <a href="{% url 'accounts:user_create' %}" class="button is-link">
+                    Novo usuário
+                </a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="box mb-5">
+    <form method="get" class="columns is-multiline is-vcentered is-variable is-2">
+        <div class="column is-12-tablet is-4-desktop">
+            <div class="control">
+                <input
+                    class="input"
+                    type="text"
+                    name="q"
+                    value="{{ search_query }}"
+                    placeholder="Buscar por usuário, nome, CPF ou e-mail..."
+                >
+            </div>
+        </div>
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="control">
+                <div class="select is-fullwidth">
+                    <select name="group" aria-label="Filtrar por grupo">
+                        <option value="" {% if not group_filter %}selected{% endif %}>Todos os grupos</option>
+                        {% for grp in all_groups %}
+                            <option value="{{ grp.pk }}" {% if group_filter == grp.pk|stringformat:"s" %}selected{% endif %}>{{ grp.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="control">
+                <div class="select is-fullwidth">
+                    <select name="status" aria-label="Filtrar por status">
+                        <option value="" {% if not status_filter %}selected{% endif %}>Todos os status</option>
+                        <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Ativos</option>
+                        <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inativos</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="column is-12-tablet is-2-desktop">
+            <button type="submit" class="button is-link is-light is-fullwidth">Filtrar</button>
+        </div>
+        {% if search_query or group_filter or status_filter %}
+            <div class="column is-12 pt-0">
+                <a href="{% url 'accounts:user_list' %}" class="is-size-7 has-text-grey">
+                    Limpar filtros aplicados
+                </a>
+            </div>
+        {% endif %}
+    </form>
+</div>
+
+<div class="box">
+    {% if users %}
+        <div class="table-container">
+            <table class="table is-fullwidth is-hoverable">
+                <thead>
+                    <tr>
+                        {% sort_th 'username' 'Usuário' %}
+                        {% sort_th 'email' 'E-mail' %}
+                        <th>Grupos de Acesso</th>
+                        <th>Escala de Acesso</th>
+                        {% sort_th 'status' 'Status' %}
+                        {% if perms.auth.change_user or perms.auth.delete_user %}
+                            <th class="has-text-right">Ações</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in users %}
+                        <tr>
+                            <td class="is-vcentered">
+                                <p class="has-text-weight-medium">
+                                    {{ item.username }}
+                                    {% if item.is_superuser %}
+                                        <span class="tag is-link is-light is-small ml-1">Admin</span>
+                                    {% endif %}
+                                </p>
+                                {% if item.get_full_name or item.profile.formatted_cpf %}
+                                    <p class="is-size-7 has-text-grey">
+                                        {{ item.get_full_name }}
+                                        {% if item.profile.formatted_cpf %}
+                                            {% if item.get_full_name %} · {% endif %}CPF {{ item.profile.formatted_cpf }}
+                                        {% endif %}
+                                    </p>
+                                {% endif %}
+                            </td>
+                            <td class="is-vcentered is-size-7">
+                                {{ item.email|default:"—" }}
+                            </td>
+                            <td class="is-vcentered">
+                                {% with grps=item.groups.all %}
+                                    {% if grps %}
+                                        <div class="tags mb-0">
+                                            {% for grp in grps %}
+                                                <span class="tag is-light">{{ grp.name }}</span>
+                                            {% endfor %}
+                                        </div>
+                                    {% else %}
+                                        <span class="is-size-7 has-text-grey-light">Nenhum grupo</span>
+                                    {% endif %}
+                                {% endwith %}
+                            </td>
+                            <td class="is-vcentered is-size-7">
+                                {% if item.is_superuser %}
+                                    <span class="tag is-link is-light">Irrestrito (Admin)</span>
+                                {% elif item.schedules_count > 0 %}
+                                    <span class="tag is-info is-light">
+                                        {{ item.scheduled_days_count }} dia{% if item.scheduled_days_count != 1 %}s{% endif %} ({{ item.schedules_count }} turno{% if item.schedules_count != 1 %}s{% endif %})
+                                    </span>
+                                {% else %}
+                                    <span class="tag is-light">Livre</span>
+                                {% endif %}
+                            </td>
+                            <td class="is-vcentered">
+                                {% if item.is_active %}
+                                    <span class="tag is-success is-light">Ativo</span>
+                                {% else %}
+                                    <span class="tag is-light">Inativo</span>
+                                {% endif %}
+                            </td>
+                            {% if perms.auth.change_user or perms.auth.delete_user %}
+                                <td class="has-text-right is-vcentered">
+                                    <div class="buttons is-right are-small">
+                                        {% if perms.auth.change_user %}
+                                            <a href="{% url 'accounts:user_schedule' item.pk %}" class="button is-info is-light">
+                                                Escala
+                                            </a>
+                                            <a href="{% url 'accounts:user_update' item.pk %}" class="button is-light">
+                                                Editar
+                                            </a>
+                                            <a href="{% url 'accounts:user_password' item.pk %}" class="button is-light">
+                                                Senha
+                                            </a>
+                                        {% endif %}
+                                        {% if perms.auth.delete_user and item.pk != request.user.pk %}
+                                            <a href="{% url 'accounts:user_delete' item.pk %}" class="button is-danger is-light">
+                                                Excluir
+                                            </a>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            {% endif %}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% include 'partials/pagination.html' %}
+    {% else %}
+        <div class="has-text-centered py-6">
+            <p class="title is-5 has-text-grey mb-2">Nenhum usuário encontrado</p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,276 @@
+{# Barra superior exibida apenas em telas menores (< 1024px) #}
+<header class="mobile-topbar no-print">
+    <button type="button" class="button is-white is-small" id="mobile-sidebar-open" aria-label="Abrir menu">
+        <span class="is-size-5" aria-hidden="true">☰</span>
+    </button>
+    <a href="{% url 'core:dashboard' %}" class="has-text-weight-semibold has-text-dark is-size-6">
+        SalusERP
+    </a>
+    <span style="width: 32px;"></span>
+</header>
+
+{# Overlay mobile #}
+<div class="sidebar-overlay no-print" id="sidebar-overlay"></div>
+
+{# Botão discreto para reexpandir a sidebar quando estiver retraída no desktop #}
+<button
+    type="button"
+    class="button is-white sidebar-expand-fab no-print"
+    id="sidebar-expand-btn"
+    title="Expandir menu lateral"
+    aria-label="Expandir menu lateral"
+>
+    <span aria-hidden="true">☰</span>
+</button>
+
+<aside class="app-sidebar no-print" id="app-sidebar" aria-label="Navegação principal">
+    <div class="sidebar-header">
+        <a href="{% url 'core:dashboard' %}" class="sidebar-brand">
+            <span class="sidebar-brand-dot">S</span>
+            <span class="sidebar-brand-text">SalusERP</span>
+        </a>
+        <button
+            type="button"
+            class="button is-white is-small sidebar-collapse-btn"
+            id="sidebar-collapse-btn"
+            title="Retrair menu lateral"
+            aria-label="Retrair menu lateral"
+        >
+            <span aria-hidden="true">«</span>
+        </button>
+        <button
+            type="button"
+            class="button is-white is-small sidebar-mobile-close-btn"
+            id="mobile-sidebar-close"
+            title="Fechar menu"
+            aria-label="Fechar menu"
+        >
+            <span aria-hidden="true">✕</span>
+        </button>
+    </div>
+
+    <nav class="sidebar-nav">
+        {# Visão Geral #}
+        <div class="sidebar-section">
+            <a class="sidebar-link {% if request.resolver_match.app_name == 'core' %}is-active{% endif %}"
+               href="{% url 'core:dashboard' %}">
+                <span>Dashboard</span>
+            </a>
+        </div>
+
+        {# Cadastros #}
+        {% if perms.core.access_materiais_page or perms.core.access_categorias_page or perms.core.access_unidades_page or perms.core.access_fornecedores_page or perms.core.access_almoxarifados_page or perms.core.access_setores_page %}
+            <details class="sidebar-group" {% if request.resolver_match.app_name == 'materials' or request.resolver_match.app_name == 'suppliers' or request.resolver_match.app_name == 'warehouses' or request.resolver_match.app_name == 'inventory' and 'costcenter' in request.resolver_match.url_name %}open{% endif %}>
+                <summary class="sidebar-group-title">Cadastros</summary>
+                <div class="sidebar-group-items">
+                    {% if perms.core.access_materiais_page %}
+                        <a class="sidebar-link {% if request.resolver_match.app_name == 'materials' and 'category' not in request.resolver_match.url_name and 'unit' not in request.resolver_match.url_name %}is-active{% endif %}"
+                           href="{% url 'materials:list' %}">Materiais</a>
+                    {% endif %}
+                    {% if perms.core.access_categorias_page %}
+                        <a class="sidebar-link {% if request.resolver_match.app_name == 'materials' and 'category' in request.resolver_match.url_name %}is-active{% endif %}"
+                           href="{% url 'materials:category_list' %}">Categorias</a>
+                    {% endif %}
+                    {% if perms.core.access_unidades_page %}
+                        <a class="sidebar-link {% if request.resolver_match.app_name == 'materials' and 'unit' in request.resolver_match.url_name %}is-active{% endif %}"
+                           href="{% url 'materials:unit_list' %}">Unidades de Medida</a>
+                    {% endif %}
+                    {% if perms.core.access_fornecedores_page %}
+                        <a class="sidebar-link {% if request.resolver_match.app_name == 'suppliers' %}is-active{% endif %}"
+                           href="{% url 'suppliers:list' %}">Fornecedores</a>
+                    {% endif %}
+                    {% if perms.core.access_almoxarifados_page %}
+                        <a class="sidebar-link {% if request.resolver_match.app_name == 'warehouses' %}is-active{% endif %}"
+                           href="{% url 'warehouses:list' %}">Almoxarifados</a>
+                    {% endif %}
+                    {% if perms.core.access_setores_page %}
+                        <a class="sidebar-link {% if request.resolver_match.app_name == 'inventory' and 'costcenter' in request.resolver_match.url_name %}is-active{% endif %}"
+                           href="{% url 'inventory:costcenter_list' %}">Setores</a>
+                    {% endif %}
+                </div>
+            </details>
+        {% endif %}
+
+        {# Operações #}
+        {% if perms.core.access_entrada_materiais_page or perms.core.access_saida_materiais_page or perms.core.access_transferencia_materiais_page or perms.core.access_pedidos_compra_page or perms.core.access_emprestimos_page or perms.core.access_pedidos_page or perms.core.access_atendimento_pedidos_page %}
+            <details class="sidebar-group" {% if request.resolver_match.app_name == 'inventory' and request.resolver_match.url_name != 'balance_list' and request.resolver_match.url_name != 'reports' and 'costcenter' not in request.resolver_match.url_name and 'movement_' not in request.resolver_match.url_name and 'inventory_' not in request.resolver_match.url_name %}open{% endif %}>
+                <summary class="sidebar-group-title">Operações</summary>
+                <div class="sidebar-group-items">
+                    {% if perms.core.access_entrada_materiais_page %}
+                        <a class="sidebar-link {% if request.resolver_match.app_name == 'inventory' and request.resolver_match.url_name == 'entry' %}is-active{% endif %}"
+                           href="{% url 'inventory:entry' %}">Entrada de Materiais</a>
+                    {% endif %}
+                    {% if perms.core.access_saida_materiais_page %}
+                        <a class="sidebar-link {% if request.resolver_match.app_name == 'inventory' and request.resolver_match.url_name == 'exit' %}is-active{% endif %}"
+                           href="{% url 'inventory:exit' %}">Saída de Materiais</a>
+                    {% endif %}
+                    {% if perms.core.access_transferencia_materiais_page %}
+                        <a class="sidebar-link {% if request.resolver_match.app_name == 'inventory' and request.resolver_match.url_name == 'transfer' %}is-active{% endif %}"
+                           href="{% url 'inventory:transfer' %}">Transferência</a>
+                    {% endif %}
+                    {% if perms.core.access_pedidos_compra_page %}
+                        <a class="sidebar-link {% if request.resolver_match.app_name == 'inventory' and 'purchase_order' in request.resolver_match.url_name %}is-active{% endif %}"
+                           href="{% url 'inventory:purchase_order_list' %}">Pedidos de Compra</a>
+                    {% endif %}
+                    {% if perms.core.access_emprestimos_page %}
+                        <a class="sidebar-link {% if request.resolver_match.app_name == 'inventory' and request.resolver_match.url_name == 'loan_list' %}is-active{% endif %}"
+                           href="{% url 'inventory:loan_list' %}">Empréstimos</a>
+                    {% endif %}
+                    {% if perms.core.access_pedidos_page %}
+                        <a class="sidebar-link {% if request.resolver_match.app_name == 'inventory' and 'request_' in request.resolver_match.url_name %}is-active{% endif %}"
+                           href="{% url 'inventory:request_list' %}">Pedidos Internos</a>
+                    {% endif %}
+                    {% if perms.core.access_atendimento_pedidos_page %}
+                        <a class="sidebar-link {% if request.resolver_match.app_name == 'inventory' and 'fulfillment' in request.resolver_match.url_name %}is-active{% endif %}"
+                           href="{% url 'inventory:fulfillment_list' %}">Atendimento</a>
+                    {% endif %}
+                </div>
+            </details>
+        {% endif %}
+
+        {# Controle de Estoque #}
+        {% if perms.core.access_saldos_page or perms.core.access_inventario_page or perms.core.access_movimentacoes_page or perms.core.access_relatorios_page %}
+            <details class="sidebar-group" {% if request.resolver_match.app_name == 'inventory' and request.resolver_match.url_name == 'balance_list' or request.resolver_match.app_name == 'inventory' and request.resolver_match.url_name == 'reports' or request.resolver_match.app_name == 'inventory' and 'movement_' in request.resolver_match.url_name or request.resolver_match.app_name == 'inventory' and 'inventory_' in request.resolver_match.url_name %}open{% endif %}>
+                <summary class="sidebar-group-title">Controle</summary>
+                <div class="sidebar-group-items">
+                    {% if perms.core.access_saldos_page %}
+                        <a class="sidebar-link {% if request.resolver_match.app_name == 'inventory' and request.resolver_match.url_name == 'balance_list' %}is-active{% endif %}"
+                           href="{% url 'inventory:balance_list' %}">Saldos em Estoque</a>
+                    {% endif %}
+                    {% if perms.core.access_inventario_page %}
+                        <a class="sidebar-link {% if request.resolver_match.app_name == 'inventory' and 'inventory_' in request.resolver_match.url_name %}is-active{% endif %}"
+                           href="{% url 'inventory:inventory_list' %}">
+                            <span>Inventário</span>
+                            {% if inventory_lock and inventory_lock.has_active %}
+                                <span class="tag is-warning is-light is-small ml-auto">Ativo</span>
+                            {% endif %}
+                        </a>
+                    {% endif %}
+                    {% if perms.core.access_movimentacoes_page %}
+                        <a class="sidebar-link {% if request.resolver_match.app_name == 'inventory' and 'movement_' in request.resolver_match.url_name %}is-active{% endif %}"
+                           href="{% url 'inventory:movement_list' %}">Movimentações</a>
+                    {% endif %}
+                    {% if perms.core.access_relatorios_page %}
+                        <a class="sidebar-link {% if request.resolver_match.app_name == 'inventory' and request.resolver_match.url_name == 'reports' %}is-active{% endif %}"
+                           href="{% url 'inventory:reports' %}">Relatórios</a>
+                    {% endif %}
+                </div>
+            </details>
+        {% endif %}
+
+        {# Complementares #}
+        {% if perms.core.access_medicamentos_page or perms.core.access_grupos_farmacologicos_page or perms.core.access_formas_farmaceuticas_page or perms.core.access_epis_page or perms.core.access_tipos_epi_page or perms.core.access_ti_materiais_page or perms.core.access_ti_patrimonio_page or perms.core.access_ti_tipos_page %}
+            <details class="sidebar-group" {% if request.resolver_match.app_name == 'pharmacy' or request.resolver_match.app_name == 'safety' or request.resolver_match.app_name == 'it_assets' %}open{% endif %}>
+                <summary class="sidebar-group-title">Complementares</summary>
+                <div class="sidebar-group-items">
+                    {% if perms.core.access_medicamentos_page or perms.core.access_grupos_farmacologicos_page or perms.core.access_formas_farmaceuticas_page %}
+                        <div class="sidebar-subgroup-label">Farmácia</div>
+                        {% if perms.core.access_medicamentos_page %}
+                            <a class="sidebar-link {% if request.resolver_match.app_name == 'pharmacy' and 'medication' in request.resolver_match.url_name %}is-active{% endif %}"
+                               href="{% url 'pharmacy:medication_list' %}">Medicamentos</a>
+                        {% endif %}
+                        {% if perms.core.access_grupos_farmacologicos_page %}
+                            <a class="sidebar-link {% if request.resolver_match.app_name == 'pharmacy' and 'group' in request.resolver_match.url_name %}is-active{% endif %}"
+                               href="{% url 'pharmacy:group_list' %}">Grupos Farmacológicos</a>
+                        {% endif %}
+                        {% if perms.core.access_formas_farmaceuticas_page %}
+                            <a class="sidebar-link {% if request.resolver_match.app_name == 'pharmacy' and 'form' in request.resolver_match.url_name %}is-active{% endif %}"
+                               href="{% url 'pharmacy:form_list' %}">Formas Farmacêuticas</a>
+                        {% endif %}
+                    {% endif %}
+
+                    {% if perms.core.access_epis_page or perms.core.access_tipos_epi_page %}
+                        <div class="sidebar-subgroup-label">Segurança / EPI</div>
+                        {% if perms.core.access_epis_page %}
+                            <a class="sidebar-link {% if request.resolver_match.app_name == 'safety' and 'epi_' in request.resolver_match.url_name %}is-active{% endif %}"
+                               href="{% url 'safety:epi_list' %}">EPIs</a>
+                        {% endif %}
+                        {% if perms.core.access_tipos_epi_page %}
+                            <a class="sidebar-link {% if request.resolver_match.app_name == 'safety' and 'type_' in request.resolver_match.url_name %}is-active{% endif %}"
+                               href="{% url 'safety:type_list' %}">Tipos de EPI</a>
+                        {% endif %}
+                    {% endif %}
+
+                    {% if perms.core.access_ti_materiais_page or perms.core.access_ti_patrimonio_page or perms.core.access_ti_tipos_page %}
+                        <div class="sidebar-subgroup-label">T.I. e Patrimônio</div>
+                        {% if perms.core.access_ti_materiais_page %}
+                            <a class="sidebar-link {% if request.resolver_match.app_name == 'it_assets' and 'item_' in request.resolver_match.url_name %}is-active{% endif %}"
+                               href="{% url 'it_assets:item_list' %}">Materiais de T.I.</a>
+                        {% endif %}
+                        {% if perms.core.access_ti_patrimonio_page %}
+                            <a class="sidebar-link {% if request.resolver_match.app_name == 'it_assets' and 'asset_' in request.resolver_match.url_name %}is-active{% endif %}"
+                               href="{% url 'it_assets:asset_list' %}">Patrimônio / Nº Série</a>
+                        {% endif %}
+                        {% if perms.core.access_ti_tipos_page %}
+                            <a class="sidebar-link {% if request.resolver_match.app_name == 'it_assets' and 'type_' in request.resolver_match.url_name %}is-active{% endif %}"
+                               href="{% url 'it_assets:type_list' %}">Tipos de Item de T.I.</a>
+                        {% endif %}
+                    {% endif %}
+                </div>
+            </details>
+        {% endif %}
+
+        {# Acessos #}
+        {% if perms.core.access_usuarios_page or perms.core.access_grupos_page %}
+            <details class="sidebar-group" {% if request.resolver_match.app_name == 'accounts' %}open{% endif %}>
+                <summary class="sidebar-group-title">Acessos</summary>
+                <div class="sidebar-group-items">
+                    {% if perms.core.access_usuarios_page %}
+                        <a class="sidebar-link {% if request.resolver_match.app_name == 'accounts' and 'user_' in request.resolver_match.url_name %}is-active{% endif %}"
+                           href="{% url 'accounts:user_list' %}">Usuários</a>
+                    {% endif %}
+                    {% if perms.core.access_grupos_page %}
+                        <a class="sidebar-link {% if request.resolver_match.app_name == 'accounts' and 'group_' in request.resolver_match.url_name %}is-active{% endif %}"
+                           href="{% url 'accounts:group_list' %}">Grupos de Acesso</a>
+                    {% endif %}
+                </div>
+            </details>
+        {% endif %}
+    </nav>
+
+    <div class="sidebar-footer">
+        <div class="sidebar-user">
+            <span class="sidebar-user-name">{{ user.get_full_name|default:user.username }}</span>
+            <span class="sidebar-user-handle">@{{ user.username }}</span>
+        </div>
+        {% if session_expiry_seconds is not None %}
+            <div
+                class="sidebar-session-timer mb-2"
+                id="session-countdown-box"
+                data-seconds="{{ session_expiry_seconds }}"
+                data-max-seconds="{{ session_expiry_seconds }}"
+                data-login-url="{% url 'login' %}"
+                title="Tempo restante até o encerramento automático por inatividade ou fim de turno"
+            >
+                <div class="sidebar-session-row">
+                    <span class="sidebar-session-label">
+                        <svg class="sidebar-session-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9"></circle>
+                            <polyline points="12 7 12 12 15 14"></polyline>
+                        </svg>
+                        <span>{{ session_expiry_label|default:"Sessão expira em" }}</span>
+                    </span>
+                    <span class="sidebar-session-time" id="session-countdown-time">--:--</span>
+                </div>
+                <div class="sidebar-session-track">
+                    <div class="sidebar-session-bar" id="session-countdown-bar"></div>
+                </div>
+            </div>
+        {% endif %}
+        <button
+            type="button"
+            class="button is-light is-small is-fullwidth mb-2"
+            id="theme-toggle-btn"
+            aria-label="Alternar tema claro e escuro"
+        >
+            <span id="theme-toggle-icon" class="mr-2" aria-hidden="true">☾</span>
+            <span id="theme-toggle-label">Tema escuro</span>
+        </button>
+        <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button type="submit" class="button is-light is-small is-fullwidth">
+                Sair
+            </button>
+        </form>
+    </div>
+</aside>

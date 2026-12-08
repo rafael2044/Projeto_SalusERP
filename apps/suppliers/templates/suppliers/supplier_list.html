@@ -1,0 +1,151 @@
+{% extends 'base.html' %}
+{% load pagination_tags %}
+
+{% block title %}Fornecedores · SalusERP{% endblock %}
+
+{% block content %}
+<div class="level mb-5">
+    <div class="level-left">
+        <div>
+            <h1 class="title is-3 mb-1">Fornecedores</h1>
+            <p class="subtitle is-6 has-text-grey">
+                Gerencie os fornecedores utilizados nas entradas de estoque.
+            </p>
+        </div>
+    </div>
+    {% if perms.suppliers.add_supplier %}
+        <div class="level-right">
+            <a href="{% url 'suppliers:create' %}" class="button is-link">
+                Novo fornecedor
+            </a>
+        </div>
+    {% endif %}
+</div>
+
+<div class="box mb-5">
+    <form method="get" class="columns is-vcentered is-variable is-2">
+        <div class="column is-6">
+            <div class="control">
+                <input
+                    class="input"
+                    type="text"
+                    name="q"
+                    value="{{ search_query }}"
+                    placeholder="Buscar por nome, CNPJ/CPF, e-mail ou contato..."
+                >
+            </div>
+        </div>
+        <div class="column is-3">
+            <div class="control">
+                <div class="select is-fullwidth">
+                    <select name="status" aria-label="Filtrar por status">
+                        <option value="" {% if not status_filter %}selected{% endif %}>Todos os status</option>
+                        <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Somente ativos</option>
+                        <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Somente inativos</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="column is-3">
+            <div class="buttons is-right">
+                <button type="submit" class="button is-link is-light">Filtrar</button>
+                {% if search_query or status_filter %}
+                    <a href="{% url 'suppliers:list' %}" class="button is-light">Limpar</a>
+                {% endif %}
+            </div>
+        </div>
+    </form>
+</div>
+
+<div class="box">
+    {% if suppliers %}
+        <div class="table-container">
+            <table class="table is-fullwidth is-hoverable">
+                <thead>
+                    <tr>
+                        {% sort_th 'name' 'Nome / Razão Social' %}
+                        {% sort_th 'document' 'CNPJ / CPF' %}
+                        {% sort_th 'contact' 'Contato' %}
+                        {% sort_th 'status' 'Status' %}
+                        {% if perms.suppliers.change_supplier or perms.suppliers.delete_supplier %}
+                            <th class="has-text-right">Ações</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for supplier in suppliers %}
+                        <tr>
+                            <td>
+                                <p class="has-text-weight-medium">{{ supplier.name }}</p>
+                                {% if supplier.contact_name %}
+                                    <p class="is-size-7 has-text-grey">{{ supplier.contact_name }}</p>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if supplier.document %}
+                                    <span class="is-size-7">{{ supplier.document }}</span>
+                                {% else %}
+                                    <span class="has-text-grey-light">—</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if supplier.email or supplier.phone %}
+                                    {% if supplier.email %}
+                                        <p class="is-size-7">{{ supplier.email }}</p>
+                                    {% endif %}
+                                    {% if supplier.phone %}
+                                        <p class="is-size-7 has-text-grey">{{ supplier.phone }}</p>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="has-text-grey-light">—</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if supplier.is_active %}
+                                    <span class="tag is-success is-light">Ativo</span>
+                                {% else %}
+                                    <span class="tag is-light">Inativo</span>
+                                {% endif %}
+                            </td>
+                            {% if perms.suppliers.change_supplier or perms.suppliers.delete_supplier %}
+                                <td class="has-text-right">
+                                    <div class="buttons is-right are-small">
+                                        {% if perms.suppliers.change_supplier %}
+                                            <a href="{% url 'suppliers:update' supplier.pk %}" class="button is-light">
+                                                Editar
+                                            </a>
+                                        {% endif %}
+                                        {% if perms.suppliers.delete_supplier %}
+                                            <a href="{% url 'suppliers:delete' supplier.pk %}" class="button is-danger is-light">
+                                                Excluir
+                                            </a>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            {% endif %}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% include 'partials/pagination.html' %}
+    {% else %}
+        <div class="has-text-centered py-6">
+            <p class="title is-5 has-text-grey mb-2">Nenhum fornecedor encontrado</p>
+            <p class="is-size-6 has-text-grey-light mb-4">
+                {% if search_query or status_filter %}
+                    Tente ajustar os filtros da busca.
+                {% else %}
+                    Cadastre seu primeiro fornecedor para começar.
+                {% endif %}
+            </p>
+            {% if not search_query and not status_filter and perms.suppliers.add_supplier %}
+                <a href="{% url 'suppliers:create' %}" class="button is-link is-light">
+                    Cadastrar fornecedor
+                </a>
+            {% endif %}
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

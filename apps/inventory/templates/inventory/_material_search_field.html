@@ -1,0 +1,23 @@
+{{ field }}
+<div class="dropdown material-dropdown">
+    <div class="dropdown-trigger">
+        <div class="control" style="position: relative;">
+            <input
+                type="text"
+                class="input material-search-input {% if field.errors %}is-danger{% endif %}"
+                placeholder="Digite nome, SKU ou EAN..."
+                autocomplete="off"
+                aria-label="Buscar material"
+            >
+            <button
+                type="button"
+                class="delete is-small material-clear-btn is-hidden"
+                title="Limpar seleção"
+                aria-label="Limpar seleção"
+            ></button>
+        </div>
+    </div>
+    <div class="dropdown-menu" role="menu">
+        <div class="dropdown-content material-dropdown-content"></div>
+    </div>
+</div>

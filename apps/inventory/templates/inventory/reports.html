@@ -1,0 +1,673 @@
+{% extends 'base.html' %}
+{% load pagination_tags %}
+
+{% block title %}Relatórios · SalusERP{% endblock %}
+
+{% block content %}
+<div class="level mb-5">
+    <div class="level-left">
+        <div>
+            <h1 class="title is-3 mb-1">Relatórios</h1>
+            <p class="subtitle is-6 has-text-grey">
+                Emita análises completas de posição de estoque, movimentações, consumo por setor e notas fiscais.
+            </p>
+        </div>
+    </div>
+    <div class="level-right no-print">
+        <div class="buttons">
+            <a href="{% export_csv_url %}" class="button is-light">
+                Exportar CSV
+            </a>
+            <button type="button" class="button is-link is-light" onclick="window.print()">
+                Imprimir / PDF
+            </button>
+        </div>
+    </div>
+</div>
+
+<div class="tabs mb-5 no-print">
+    <ul>
+        <li class="{% if active_tab == 'stock' %}is-active{% endif %}">
+            <a href="{% url 'inventory:reports' %}?report=stock">Posição de Estoque</a>
+        </li>
+        <li class="{% if active_tab == 'movements' %}is-active{% endif %}">
+            <a href="{% url 'inventory:reports' %}?report=movements">Movimentações</a>
+        </li>
+        <li class="{% if active_tab == 'cost_centers' %}is-active{% endif %}">
+            <a href="{% url 'inventory:reports' %}?report=cost_centers">Consumo por Setor</a>
+        </li>
+        <li class="{% if active_tab == 'invoices' %}is-active{% endif %}">
+            <a href="{% url 'inventory:reports' %}?report=invoices">Notas Fiscais</a>
+        </li>
+    </ul>
+</div>
+
+{# ========================================================================= #}
+{# ABA 1: POSIÇÃO DE ESTOQUE                                                 #}
+{# ========================================================================= #}
+{% if active_tab == 'stock' %}
+    <div class="box mb-5 no-print">
+        <form method="get" class="columns is-multiline is-vcentered is-variable is-2">
+            <input type="hidden" name="report" value="stock">
+
+            <div class="column is-12-tablet is-3-desktop">
+                <div class="control">
+                    <input class="input" type="text" name="q" value="{{ filters.q }}" placeholder="Material, SKU, lote...">
+                </div>
+            </div>
+
+            <div class="column is-6-tablet is-3-desktop">
+                <div class="control">
+                    <div class="select is-fullwidth">
+                        <select name="warehouse" aria-label="Almoxarifado">
+                            <option value="">Todos os almoxarifados</option>
+                            {% for w in warehouses %}
+                                <option value="{{ w.pk }}" {% if filters.warehouse == w.pk|stringformat:"s" %}selected{% endif %}>{{ w.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="column is-6-tablet is-2-desktop">
+                <div class="control">
+                    <div class="select is-fullwidth">
+                        <select name="category" aria-label="Categoria">
+                            <option value="">Categorias</option>
+                            {% for cat in categories %}
+                                <option value="{{ cat.pk }}" {% if filters.category == cat.pk|stringformat:"s" %}selected{% endif %}>{{ cat.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="column is-6-tablet is-2-desktop">
+                <div class="control">
+                    <div class="select is-fullwidth">
+                        <select name="situation" aria-label="Situação">
+                            <option value="" {% if not filters.situation %}selected{% endif %}>Qualquer situação</option>
+                            <option value="low_stock" {% if filters.situation == 'low_stock' %}selected{% endif %}>Abaixo do mínimo</option>
+                            <option value="expiring_30" {% if filters.situation == 'expiring_30' %}selected{% endif %}>Vencendo em 30 dias</option>
+                            <option value="expired" {% if filters.situation == 'expired' %}selected{% endif %}>Vencidos</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="column is-6-tablet is-2-desktop">
+                <button type="submit" class="button is-link is-light is-fullwidth">Gerar relatório</button>
+            </div>
+
+            <div class="column is-12 pt-1 is-flex is-justify-content-space-between is-align-items-center">
+                <label class="checkbox is-size-7 has-text-grey">
+                    <input type="checkbox" name="show_zero" value="1" {% if filters.show_zero == '1' %}checked{% endif %}>
+                    Incluir saldos zerados
+                </label>
+                <a href="{% url 'inventory:reports' %}?report=stock" class="is-size-7 has-text-grey">Limpar filtros</a>
+            </div>
+        </form>
+    </div>
+
+    <div class="columns is-multiline mb-4">
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="box">
+                <p class="heading has-text-grey">Itens / Lotes</p>
+                <p class="title is-4">{{ kpis.records_count }}</p>
+            </div>
+        </div>
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="box">
+                <p class="heading has-text-grey">Valor Total em Estoque</p>
+                <p class="title is-4">R$ {{ kpis.total_value|floatformat:2 }}</p>
+            </div>
+        </div>
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="box">
+                <p class="heading has-text-grey">Abaixo do Mínimo</p>
+                <p class="title is-4 {% if kpis.low_stock_count > 0 %}has-text-warning-dark{% endif %}">{{ kpis.low_stock_count }}</p>
+            </div>
+        </div>
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="box">
+                <p class="heading has-text-grey">Vencidos / Próx. 30 dias</p>
+                <p class="title is-4 {% if kpis.expiring_count > 0 %}has-text-danger{% endif %}">{{ kpis.expiring_count }}</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="box">
+        {% if page_obj.object_list %}
+            <div class="table-container">
+                <table class="table is-fullwidth is-hoverable is-size-7">
+                    <thead>
+                        <tr>
+                            <th>Material</th>
+                            <th>Almoxarifado</th>
+                            <th>Lote / Validade</th>
+                            <th class="has-text-right">Saldo</th>
+                            <th class="has-text-right">Mínimo</th>
+                            <th class="has-text-right">CMP</th>
+                            <th class="has-text-right">Valor Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for bal in page_obj %}
+                            <tr>
+                                <td class="is-vcentered">
+                                    <p class="has-text-weight-semibold">{{ bal.material.name }}</p>
+                                    <p class="has-text-grey">{{ bal.material.category.name }}{% if bal.material.sku %} · {{ bal.material.sku }}{% endif %}</p>
+                                </td>
+                                <td class="is-vcentered">{{ bal.warehouse.name }}</td>
+                                <td class="is-vcentered">
+                                    {% if bal.batch_number or bal.expiration_date %}
+                                        <div class="tags mb-0">
+                                            {% if bal.batch_number %}
+                                                <span class="tag is-info is-light">{{ bal.batch_number }}</span>
+                                            {% endif %}
+                                            {% if bal.expiration_date %}
+                                                {% if bal.expiration_date < today %}
+                                                    <span class="tag is-danger is-light">Vencido {{ bal.expiration_date|date:"d/m/Y" }}</span>
+                                                {% elif bal.expiration_date <= soon_limit %}
+                                                    <span class="tag is-warning is-light">Vence {{ bal.expiration_date|date:"d/m/Y" }}</span>
+                                                {% else %}
+                                                    <span class="tag is-light">{{ bal.expiration_date|date:"d/m/Y" }}</span>
+                                                {% endif %}
+                                            {% endif %}
+                                        </div>
+                                    {% else %}
+                                        <span class="has-text-grey-light">—</span>
+                                    {% endif %}
+                                </td>
+                                <td class="has-text-right is-vcentered has-text-weight-semibold">
+                                    <span class="{% if bal.quantity < bal.material.minimum_stock %}has-text-danger{% endif %}">
+                                        {{ bal.quantity|floatformat:"-3" }}
+                                    </span>
+                                    <span class="has-text-grey has-text-weight-normal">{{ bal.material.unit }}</span>
+                                </td>
+                                <td class="has-text-right is-vcentered has-text-grey">
+                                    {{ bal.material.minimum_stock|floatformat:"-3" }} {{ bal.material.unit }}
+                                </td>
+                                <td class="has-text-right is-vcentered">R$ {{ bal.material.average_cost|floatformat:2 }}</td>
+                                <td class="has-text-right is-vcentered has-text-weight-semibold">R$ {{ bal.estimated_value|floatformat:2 }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="no-print">{% include 'partials/pagination.html' %}</div>
+        {% else %}
+            <p class="has-text-centered has-text-grey py-5">Nenhum registro encontrado para os filtros aplicados.</p>
+        {% endif %}
+    </div>
+
+{# ========================================================================= #}
+{# ABA 2: MOVIMENTAÇÕES                                                      #}
+{# ========================================================================= #}
+{% elif active_tab == 'movements' %}
+    <div class="box mb-5 no-print">
+        <form method="get" class="columns is-multiline is-vcentered is-variable is-2">
+            <input type="hidden" name="report" value="movements">
+
+            <div class="column is-6-tablet is-2-desktop">
+                <label class="label is-small">De</label>
+                <input class="input is-small" type="date" name="date_from" value="{{ filters.date_from }}">
+            </div>
+
+            <div class="column is-6-tablet is-2-desktop">
+                <label class="label is-small">Até</label>
+                <input class="input is-small" type="date" name="date_to" value="{{ filters.date_to }}">
+            </div>
+
+            <div class="column is-6-tablet is-2-desktop">
+                <label class="label is-small">Tipo</label>
+                <div class="select is-small is-fullwidth">
+                    <select name="type">
+                        <option value="">Todos</option>
+                        {% for val, lbl in movement_types %}
+                            <option value="{{ val }}" {% if filters.type == val %}selected{% endif %}>{{ lbl }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="column is-6-tablet is-2-desktop">
+                <label class="label is-small">Status</label>
+                <div class="select is-small is-fullwidth">
+                    <select name="status">
+                        <option value="CONFIRMED" {% if filters.status == 'CONFIRMED' %}selected{% endif %}>Confirmadas</option>
+                        <option value="CANCELLED" {% if filters.status == 'CANCELLED' %}selected{% endif %}>Canceladas</option>
+                        <option value="ALL" {% if filters.status == 'ALL' %}selected{% endif %}>Todas</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="column is-6-tablet is-2-desktop">
+                <label class="label is-small">Almoxarifado</label>
+                <div class="select is-small is-fullwidth">
+                    <select name="warehouse">
+                        <option value="">Todos</option>
+                        {% for w in warehouses %}
+                            <option value="{{ w.pk }}" {% if filters.warehouse == w.pk|stringformat:"s" %}selected{% endif %}>{{ w.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="column is-6-tablet is-2-desktop">
+                <label class="label is-small">Setor / C. Custo</label>
+                <div class="select is-small is-fullwidth">
+                    <select name="cost_center">
+                        <option value="">Todos</option>
+                        {% for cc in cost_centers %}
+                            <option value="{{ cc.pk }}" {% if filters.cost_center == cc.pk|stringformat:"s" %}selected{% endif %}>{{ cc.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="column is-6-tablet is-3-desktop">
+                <label class="label is-small">Fornecedor</label>
+                <div class="select is-small is-fullwidth">
+                    <select name="supplier">
+                        <option value="">Todos</option>
+                        {% for sup in suppliers %}
+                            <option value="{{ sup.pk }}" {% if filters.supplier == sup.pk|stringformat:"s" %}selected{% endif %}>{{ sup.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="column is-6-tablet is-3-desktop">
+                <label class="label is-small">Categoria</label>
+                <div class="select is-small is-fullwidth">
+                    <select name="category">
+                        <option value="">Todas</option>
+                        {% for cat in categories %}
+                            <option value="{{ cat.pk }}" {% if filters.category == cat.pk|stringformat:"s" %}selected{% endif %}>{{ cat.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="column is-12-tablet is-4-desktop">
+                <label class="label is-small">Busca (Material, SKU, NF, Lote)</label>
+                <input class="input is-small" type="text" name="q" value="{{ filters.q }}" placeholder="Pesquisar...">
+            </div>
+
+            <div class="column is-12-tablet is-2-desktop">
+                <label class="label is-small">&nbsp;</label>
+                <button type="submit" class="button is-link is-light is-small is-fullwidth">Gerar relatório</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="columns is-multiline mb-4">
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="box">
+                <p class="heading has-text-grey">Itens Movimentados</p>
+                <p class="title is-4">{{ kpis.records_count }}</p>
+            </div>
+        </div>
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="box">
+                <p class="heading has-text-grey">Total Entradas</p>
+                <p class="title is-4 has-text-success-dark">R$ {{ kpis.entry_total|floatformat:2 }}</p>
+            </div>
+        </div>
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="box">
+                <p class="heading has-text-grey">Total Saídas</p>
+                <p class="title is-4 has-text-warning-dark">R$ {{ kpis.exit_total|floatformat:2 }}</p>
+            </div>
+        </div>
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="box">
+                <p class="heading has-text-grey">Total Devoluções</p>
+                <p class="title is-4 has-text-info-dark">R$ {{ kpis.return_total|floatformat:2 }}</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="box">
+        {% if page_obj.object_list %}
+            <div class="table-container">
+                <table class="table is-fullwidth is-hoverable is-size-7">
+                    <thead>
+                        <tr>
+                            <th>Data / Mov.</th>
+                            <th>Tipo</th>
+                            <th>Material</th>
+                            <th>Origem / Destino</th>
+                            <th class="has-text-right">Qtd.</th>
+                            <th class="has-text-right">Custo Unit.</th>
+                            <th class="has-text-right">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in page_obj %}
+                            {% with m=item.movement %}
+                                <tr {% if m.is_cancelled %}style="opacity: 0.6;"{% endif %}>
+                                    <td class="is-vcentered">
+                                        <p class="has-text-weight-semibold">
+                                            <a href="{% url 'inventory:movement_detail' m.pk %}" class="has-text-dark">
+                                                #{{ m.pk }}{% if m.document_number %} · {{ m.document_number }}{% endif %}
+                                            </a>
+                                        </p>
+                                        <p class="has-text-grey">{{ m.created_at|date:"d/m/Y H:i" }}</p>
+                                    </td>
+                                    <td class="is-vcentered">
+                                        {% if m.movement_type == 'ENTRY' %}
+                                            <span class="tag is-success is-light">Entrada</span>
+                                        {% elif m.movement_type == 'EXIT' %}
+                                            <span class="tag is-warning is-light">Saída</span>
+                                        {% elif m.movement_type == 'RETURN' %}
+                                            <span class="tag is-info is-light">Devolução</span>
+                                        {% else %}
+                                            <span class="tag is-link is-light">Transferência</span>
+                                        {% endif %}
+                                        {% if m.is_cancelled %}
+                                            <span class="tag is-danger is-light">Cancelada</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="is-vcentered">
+                                        <p class="has-text-weight-medium">{{ item.material.name }}</p>
+                                        {% if item.batch_number %}
+                                            <p class="has-text-grey">Lote: {{ item.batch_number }}</p>
+                                        {% endif %}
+                                    </td>
+                                    <td class="is-vcentered">
+                                        {% if m.movement_type == 'ENTRY' %}
+                                            {{ m.supplier.name }} → <strong>{{ m.destination_warehouse.name }}</strong>
+                                        {% elif m.movement_type == 'EXIT' %}
+                                            {{ m.source_warehouse.name }} → <strong>{% if m.cost_center %}{{ m.cost_center.name }}{% else %}{{ m.recipient|default:"—" }}{% endif %}</strong>
+                                        {% elif m.movement_type == 'RETURN' %}
+                                            {% if m.cost_center %}{{ m.cost_center.name }} → {% endif %}<strong>{{ m.destination_warehouse.name }}</strong>
+                                        {% else %}
+                                            {{ m.source_warehouse.name }} → <strong>{{ m.destination_warehouse.name }}</strong>
+                                        {% endif %}
+                                    </td>
+                                    <td class="has-text-right is-vcentered has-text-weight-semibold">
+                                        {{ item.quantity|floatformat:"-3" }} {{ item.material.unit }}
+                                    </td>
+                                    <td class="has-text-right is-vcentered">R$ {{ item.unit_cost|floatformat:2 }}</td>
+                                    <td class="has-text-right is-vcentered has-text-weight-semibold">R$ {{ item.total_cost|floatformat:2 }}</td>
+                                </tr>
+                            {% endwith %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="no-print">{% include 'partials/pagination.html' %}</div>
+        {% else %}
+            <p class="has-text-centered has-text-grey py-5">Nenhuma movimentação encontrada para os filtros aplicados.</p>
+        {% endif %}
+    </div>
+
+{# ========================================================================= #}
+{# ABA 3: CONSUMO POR SETOR / CENTRO DE CUSTO                                #}
+{# ========================================================================= #}
+{% elif active_tab == 'cost_centers' %}
+    <div class="box mb-5 no-print">
+        <form method="get" class="columns is-multiline is-vcentered is-variable is-2">
+            <input type="hidden" name="report" value="cost_centers">
+
+            <div class="column is-6-tablet is-2-desktop">
+                <label class="label is-small">De</label>
+                <input class="input is-small" type="date" name="date_from" value="{{ filters.date_from }}">
+            </div>
+
+            <div class="column is-6-tablet is-2-desktop">
+                <label class="label is-small">Até</label>
+                <input class="input is-small" type="date" name="date_to" value="{{ filters.date_to }}">
+            </div>
+
+            <div class="column is-6-tablet is-2-desktop">
+                <label class="label is-small">Almoxarifado</label>
+                <div class="select is-small is-fullwidth">
+                    <select name="warehouse">
+                        <option value="">Todos</option>
+                        {% for w in warehouses %}
+                            <option value="{{ w.pk }}" {% if filters.warehouse == w.pk|stringformat:"s" %}selected{% endif %}>{{ w.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="column is-6-tablet is-2-desktop">
+                <label class="label is-small">Setor / C. Custo</label>
+                <div class="select is-small is-fullwidth">
+                    <select name="cost_center">
+                        <option value="">Todos</option>
+                        {% for cc in cost_centers %}
+                            <option value="{{ cc.pk }}" {% if filters.cost_center == cc.pk|stringformat:"s" %}selected{% endif %}>{{ cc.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="column is-6-tablet is-2-desktop">
+                <label class="label is-small">Categoria</label>
+                <div class="select is-small is-fullwidth">
+                    <select name="category">
+                        <option value="">Todas</option>
+                        {% for cat in categories %}
+                            <option value="{{ cat.pk }}" {% if filters.category == cat.pk|stringformat:"s" %}selected{% endif %}>{{ cat.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="column is-6-tablet is-2-desktop">
+                <label class="label is-small">&nbsp;</label>
+                <button type="submit" class="button is-link is-light is-small is-fullwidth">Gerar relatório</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="columns is-multiline mb-4">
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="box">
+                <p class="heading has-text-grey">Setores com Consumo</p>
+                <p class="title is-4">{{ kpis.sectors_count }}</p>
+            </div>
+        </div>
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="box">
+                <p class="heading has-text-grey">Total Saídas</p>
+                <p class="title is-4">R$ {{ kpis.grand_exits|floatformat:2 }}</p>
+            </div>
+        </div>
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="box">
+                <p class="heading has-text-grey">Total Devoluções</p>
+                <p class="title is-4 has-text-info-dark">R$ {{ kpis.grand_returns|floatformat:2 }}</p>
+            </div>
+        </div>
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="box">
+                <p class="heading has-text-grey">Consumo Líquido</p>
+                <p class="title is-4 has-text-link">R$ {{ kpis.grand_net|floatformat:2 }}</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="box">
+        {% if summary_rows %}
+            <div class="table-container">
+                <table class="table is-fullwidth is-hoverable is-size-7">
+                    <thead>
+                        <tr>
+                            <th>Setor / Centro de Custo</th>
+                            <th class="has-text-right">Saídas</th>
+                            <th class="has-text-right">Valor Saídas</th>
+                            <th class="has-text-right">Devoluções</th>
+                            <th class="has-text-right">Consumo Líquido</th>
+                            <th class="has-text-right">% Part.</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in summary_rows %}
+                            <tr>
+                                <td class="is-vcentered">
+                                    <p class="has-text-weight-semibold">{{ row.cost_center.name }}</p>
+                                    {% if row.cost_center.code %}
+                                        <p class="has-text-grey">{{ row.cost_center.code }}</p>
+                                    {% endif %}
+                                </td>
+                                <td class="has-text-right is-vcentered">{{ row.exits_count }}</td>
+                                <td class="has-text-right is-vcentered">R$ {{ row.exits_value|floatformat:2 }}</td>
+                                <td class="has-text-right is-vcentered has-text-info-dark">R$ {{ row.returns_value|floatformat:2 }}</td>
+                                <td class="has-text-right is-vcentered has-text-weight-semibold">R$ {{ row.net_value|floatformat:2 }}</td>
+                                <td class="has-text-right is-vcentered">
+                                    <span class="tag is-light">{{ row.share_pct|floatformat:1 }}%</span>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="has-text-centered has-text-grey py-5">Nenhum consumo registrado para os filtros aplicados.</p>
+        {% endif %}
+    </div>
+
+{# ========================================================================= #}
+{# ABA 4: NOTAS FISCAIS DE ENTRADA                                           #}
+{# ========================================================================= #}
+{% elif active_tab == 'invoices' %}
+    <div class="box mb-5 no-print">
+        <form method="get" class="columns is-multiline is-vcentered is-variable is-2">
+            <input type="hidden" name="report" value="invoices">
+
+            <div class="column is-6-tablet is-2-desktop">
+                <label class="label is-small">Emissão de</label>
+                <input class="input is-small" type="date" name="date_from" value="{{ filters.date_from }}">
+            </div>
+
+            <div class="column is-6-tablet is-2-desktop">
+                <label class="label is-small">Emissão até</label>
+                <input class="input is-small" type="date" name="date_to" value="{{ filters.date_to }}">
+            </div>
+
+            <div class="column is-6-tablet is-2-desktop">
+                <label class="label is-small">Fornecedor</label>
+                <div class="select is-small is-fullwidth">
+                    <select name="supplier">
+                        <option value="">Todos</option>
+                        {% for sup in suppliers %}
+                            <option value="{{ sup.pk }}" {% if filters.supplier == sup.pk|stringformat:"s" %}selected{% endif %}>{{ sup.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="column is-6-tablet is-2-desktop">
+                <label class="label is-small">Almoxarifado</label>
+                <div class="select is-small is-fullwidth">
+                    <select name="warehouse">
+                        <option value="">Todos</option>
+                        {% for w in warehouses %}
+                            <option value="{{ w.pk }}" {% if filters.warehouse == w.pk|stringformat:"s" %}selected{% endif %}>{{ w.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <div class="column is-6-tablet is-2-desktop">
+                <label class="label is-small">Status</label>
+                <div class="select is-small is-fullwidth">
+                    <select name="status">
+                        <option value="CONFIRMED" {% if filters.status == 'CONFIRMED' %}selected{% endif %}>Confirmadas</option>
+                        <option value="CANCELLED" {% if filters.status == 'CANCELLED' %}selected{% endif %}>Canceladas</option>
+                        <option value="ALL" {% if filters.status == 'ALL' %}selected{% endif %}>Todas</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="column is-6-tablet is-2-desktop">
+                <label class="label is-small">&nbsp;</label>
+                <button type="submit" class="button is-link is-light is-small is-fullwidth">Gerar relatório</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="columns is-multiline mb-4">
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="box">
+                <p class="heading has-text-grey">Notas Fiscais</p>
+                <p class="title is-4">{{ kpis.records_count }}</p>
+            </div>
+        </div>
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="box">
+                <p class="heading has-text-grey">Total Produtos</p>
+                <p class="title is-4">R$ {{ kpis.products_sum|floatformat:2 }}</p>
+            </div>
+        </div>
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="box">
+                <p class="heading has-text-grey">Frete / Descontos</p>
+                <p class="is-size-6 has-text-weight-semibold">
+                    +R$ {{ kpis.freight_sum|floatformat:2 }} / −R$ {{ kpis.discount_sum|floatformat:2 }}
+                </p>
+            </div>
+        </div>
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="box">
+                <p class="heading has-text-grey">Valor Total das NFs</p>
+                <p class="title is-4 has-text-success-dark">R$ {{ kpis.total_sum|floatformat:2 }}</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="box">
+        {% if page_obj.object_list %}
+            <div class="table-container">
+                <table class="table is-fullwidth is-hoverable is-size-7">
+                    <thead>
+                        <tr>
+                            <th>NF / Série</th>
+                            <th>Datas</th>
+                            <th>Fornecedor / Destino</th>
+                            <th class="has-text-right">Produtos</th>
+                            <th class="has-text-right">Frete</th>
+                            <th class="has-text-right">Desconto</th>
+                            <th class="has-text-right">Total NF</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for inv in page_obj %}
+                            <tr {% if inv.movement.is_cancelled %}style="opacity: 0.6;"{% endif %}>
+                                <td class="is-vcentered">
+                                    <a href="{% url 'inventory:movement_detail' inv.movement.pk %}" class="has-text-weight-semibold has-text-dark">
+                                        {{ inv.display_number }}
+                                    </a>
+                                    {% if inv.movement.is_cancelled %}
+                                        <span class="tag is-danger is-light is-small ml-1">Cancelada</span>
+                                    {% endif %}
+                                </td>
+                                <td class="is-vcentered has-text-grey">
+                                    <p>Emissão: {{ inv.issue_date|date:"d/m/Y" }}</p>
+                                    <p>Receb.: {{ inv.received_date|date:"d/m/Y" }}{% if inv.due_date %} · Venc.: {{ inv.due_date|date:"d/m/Y" }}{% endif %}</p>
+                                </td>
+                                <td class="is-vcentered">
+                                    <p class="has-text-weight-medium">{{ inv.movement.supplier.name }}</p>
+                                    <p class="has-text-grey">{{ inv.movement.destination_warehouse.name }}</p>
+                                </td>
+                                <td class="has-text-right is-vcentered">R$ {{ inv.products_total|floatformat:2 }}</td>
+                                <td class="has-text-right is-vcentered">R$ {{ inv.freight|floatformat:2 }}</td>
+                                <td class="has-text-right is-vcentered">R$ {{ inv.discount|floatformat:2 }}</td>
+                                <td class="has-text-right is-vcentered has-text-weight-semibold">R$ {{ inv.total_amount|floatformat:2 }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="no-print">{% include 'partials/pagination.html' %}</div>
+        {% else %}
+            <p class="has-text-centered has-text-grey py-5">Nenhuma nota fiscal encontrada para os filtros aplicados.</p>
+        {% endif %}
+    </div>
+{% endif %}
+{% endblock %}

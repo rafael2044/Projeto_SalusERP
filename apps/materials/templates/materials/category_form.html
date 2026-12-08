@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+
+{% block title %}
+    {% if object %}Editar Categoria{% else %}Nova Categoria{% endif %} · SalusERP
+{% endblock %}
+
+{% block content %}
+<div class="columns is-centered">
+    <div class="column is-12-tablet is-8-desktop">
+        <div class="level mb-5">
+            <div class="level-left">
+                <div>
+                    <h1 class="title is-3 mb-1">
+                        {% if object %}Editar categoria{% else %}Nova categoria{% endif %}
+                    </h1>
+                    <p class="subtitle is-6 has-text-grey">
+                        {% if object %}
+                            Atualize as regras de {{ object.name }}.
+                        {% else %}
+                            Configure o nome e se os materiais desta categoria exigem lote ou validade.
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+            <div class="level-right">
+                <a href="{% url 'materials:category_list' %}" class="button is-light">
+                    Voltar
+                </a>
+            </div>
+        </div>
+
+        <div class="box p-5">
+            {% if form.non_field_errors %}
+                <div class="notification is-danger is-light is-size-7 mb-4">
+                    {% for error in form.non_field_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <form method="post" novalidate>
+                {% csrf_token %}
+
+                <div class="field">
+                    <label class="label is-small" for="{{ form.name.id_for_label }}">
+                        {{ form.name.label }} <span class="has-text-danger">*</span>
+                    </label>
+                    <div class="control">
+                        {{ form.name }}
+                    </div>
+                    {% for error in form.name.errors %}
+                        <p class="help is-danger">{{ error }}</p>
+                    {% endfor %}
+                </div>
+
+                <div class="field mt-4">
+                    <label class="label is-small" for="{{ form.description.id_for_label }}">
+                        {{ form.description.label }}
+                    </label>
+                    <div class="control">
+                        {{ form.description }}
+                    </div>
+                    {% for error in form.description.errors %}
+                        <p class="help is-danger">{{ error }}</p>
+                    {% endfor %}
+                </div>
+
+                <div class="notification is-light mt-5">
+                    <p class="has-text-weight-semibold is-size-6 mb-2">
+                        Regras de Rastreabilidade da Categoria
+                    </p>
+                    <p class="is-size-7 has-text-grey mb-3">
+                        Todos os materiais vinculados a esta categoria herdarão estas configurações automaticamente nas movimentações de estoque.
+                    </p>
+                    <div class="columns is-variable is-4">
+                        <div class="column is-narrow">
+                            <label class="checkbox">
+                                {{ form.track_batch }}
+                                <span class="ml-1 has-text-weight-medium">Controlar lote</span>
+                            </label>
+                        </div>
+                        <div class="column is-narrow">
+                            <label class="checkbox">
+                                {{ form.track_expiration }}
+                                <span class="ml-1 has-text-weight-medium">Controlar validade</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="field mt-4">
+                    <label class="label is-small" for="{{ form.extra_profile.id_for_label }}">
+                        {{ form.extra_profile.label }}
+                    </label>
+                    <div class="control">
+                        <div class="select is-fullwidth">
+                            {{ form.extra_profile }}
+                        </div>
+                    </div>
+                    {% if form.extra_profile.help_text %}
+                        <p class="help">{{ form.extra_profile.help_text }}</p>
+                    {% endif %}
+                    {% for error in form.extra_profile.errors %}
+                        <p class="help is-danger">{{ error }}</p>
+                    {% endfor %}
+                </div>
+
+                <div class="field mt-4">
+                    <label class="checkbox is-size-6">
+                        {{ form.is_active }}
+                        <span class="ml-1">Categoria ativa</span>
+                    </label>
+                    {% for error in form.is_active.errors %}
+                        <p class="help is-danger">{{ error }}</p>
+                    {% endfor %}
+                </div>
+
+                <hr>
+
+                <div class="buttons is-right">
+                    <a href="{% url 'materials:category_list' %}" class="button is-light">Cancelar</a>
+                    <button type="submit" class="button is-link">
+                        {% if object %}Salvar alterações{% else %}Cadastrar categoria{% endif %}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,119 @@
+{% extends 'base.html' %}
+{% load pagination_tags %}
+
+{% block title %}Grupos de Acesso · SalusERP{% endblock %}
+
+{% block content %}
+<div class="level mb-5">
+    <div class="level-left">
+        <div>
+            <h1 class="title is-3 mb-1">Grupos de Acesso</h1>
+            <p class="subtitle is-6 has-text-grey">
+                Combine permissões de acesso a páginas e ações CRUD em perfis reutilizáveis.
+            </p>
+        </div>
+    </div>
+    <div class="level-right">
+        <div class="buttons">
+            {% if perms.core.access_usuarios_page %}
+                <a href="{% url 'accounts:user_list' %}" class="button is-light">
+                    Ver usuários
+                </a>
+            {% endif %}
+            {% if perms.auth.add_group %}
+                <a href="{% url 'accounts:group_create' %}" class="button is-link">
+                    Novo grupo
+                </a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="box mb-5">
+    <form method="get" class="columns is-vcentered is-variable is-2">
+        <div class="column is-9">
+            <div class="control">
+                <input
+                    class="input"
+                    type="text"
+                    name="q"
+                    value="{{ search_query }}"
+                    placeholder="Buscar grupo pelo nome..."
+                >
+            </div>
+        </div>
+        <div class="column is-3">
+            <div class="buttons is-right">
+                <button type="submit" class="button is-link is-light">Filtrar</button>
+                {% if search_query %}
+                    <a href="{% url 'accounts:group_list' %}" class="button is-light">Limpar</a>
+                {% endif %}
+            </div>
+        </div>
+    </form>
+</div>
+
+<div class="box">
+    {% if groups %}
+        <div class="table-container">
+            <table class="table is-fullwidth is-hoverable">
+                <thead>
+                    <tr>
+                        {% sort_th 'name' 'Nome do Grupo' %}
+                        {% sort_th 'perms' 'Permissões' %}
+                        {% sort_th 'users' 'Usuários' %}
+                        {% if perms.auth.change_group or perms.auth.delete_group %}
+                            <th class="has-text-right">Ações</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for group in groups %}
+                        <tr>
+                            <td class="is-vcentered has-text-weight-medium">
+                                {{ group.name }}
+                            </td>
+                            <td class="is-vcentered">
+                                <span class="tag is-info is-light">{{ group.perms_count }}</span>
+                            </td>
+                            <td class="is-vcentered">
+                                <span class="tag is-light">{{ group.users_count }}</span>
+                            </td>
+                            {% if perms.auth.change_group or perms.auth.delete_group %}
+                                <td class="has-text-right is-vcentered">
+                                    <div class="buttons is-right are-small">
+                                        {% if perms.auth.change_group %}
+                                            <a href="{% url 'accounts:group_update' group.pk %}" class="button is-light">
+                                                Editar
+                                            </a>
+                                        {% endif %}
+                                        {% if perms.auth.delete_group %}
+                                            <a href="{% url 'accounts:group_delete' group.pk %}" class="button is-danger is-light">
+                                                Excluir
+                                            </a>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            {% endif %}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% include 'partials/pagination.html' %}
+    {% else %}
+        <div class="has-text-centered py-6">
+            <p class="title is-5 has-text-grey mb-2">Nenhum grupo encontrado</p>
+            <p class="is-size-6 has-text-grey-light mb-4">
+                Crie grupos como Solicitante, Almoxarife ou Gestor para organizar as permissões do sistema.
+            </p>
+            {% if perms.auth.add_group and not search_query %}
+                <a href="{% url 'accounts:group_create' %}" class="button is-link is-light">
+                    Criar primeiro grupo
+                </a>
+            {% endif %}
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

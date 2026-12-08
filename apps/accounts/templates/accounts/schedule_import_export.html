@@ -1,0 +1,181 @@
+{% extends 'base.html' %}
+
+{% block title %}Importar / Exportar Escalas · SalusERP{% endblock %}
+
+{% block content %}
+<div class="level mb-5">
+    <div class="level-left">
+        <div>
+            <h1 class="title is-3 mb-1">Importar e Exportar Escalas (CSV)</h1>
+            <p class="subtitle is-6 has-text-grey">
+                Integre escalas mensais de colaboradores usando o <strong>CPF</strong> como identificador único.
+            </p>
+        </div>
+    </div>
+    <div class="level-right">
+        <div class="buttons">
+            <a href="{% url 'accounts:schedule_template_csv' %}" class="button is-info is-light">
+                Baixar modelo CSV
+            </a>
+            <a href="{% url 'accounts:user_list' %}" class="button is-light">
+                Voltar aos usuários
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="notification is-info is-light is-size-7 py-2 px-4 mb-5">
+    <strong>Usuários com CPF cadastrado:</strong> {{ users_with_cpf_count }} de {{ total_users_count }}.
+    Apenas usuários com CPF preenchido no cadastro podem receber escalas via importação CSV.
+</div>
+
+{% if report %}
+    <div class="box p-4 mb-5">
+        <h2 class="title is-6 mb-2">Resultado da Importação</h2>
+        <div class="tags are-medium mb-2">
+            <span class="tag is-success is-light">{{ report.imported_count }} turno(s) importado(s)</span>
+            <span class="tag is-info is-light">{{ report.users_count }} usuário(s) atualizado(s)</span>
+            <span class="tag is-light">{{ report.dates_count }} dia(s) afetado(s)</span>
+            {% if report.errors %}
+                <span class="tag is-danger is-light">{{ report.errors|length }} linha(s) ignorada(s)</span>
+            {% endif %}
+        </div>
+
+        {% if report.errors %}
+            <div class="notification is-danger is-light is-size-7 mt-3 mb-0">
+                <p class="has-text-weight-semibold mb-1">Linhas com erro (não importadas):</p>
+                <ul style="list-style: disc; margin-left: 1.25rem;">
+                    {% for err in report.errors %}
+                        <li><strong>Linha {{ err.line }}:</strong> {{ err.message }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+    </div>
+{% endif %}
+
+<div class="columns is-multiline">
+    {# Card 1: Importar CSV #}
+    <div class="column is-12-tablet is-7-desktop">
+        <div class="box p-5" style="height: 100%;">
+            <h2 class="title is-5 mb-2">Importar Escala em Lote (CSV)</h2>
+            <p class="is-size-7 has-text-grey mb-4">
+                Envie um arquivo CSV (separado por <code>;</code> ou <code>,</code>) com as colunas:
+                <code>cpf</code>, <code>data</code> (<code>DD/MM/AAAA</code> ou <code>AAAA-MM-DD</code>),
+                <code>hora_inicio</code>, <code>hora_fim</code> e opcionalmente <code>observacao</code>.
+                Turnos noturnos (ex.: <code>19:00</code> até <code>07:00</code>) são suportados automaticamente.
+            </p>
+
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+
+                <div class="field mb-4">
+                    <label class="label is-small">Arquivo CSV <span class="has-text-danger">*</span></label>
+                    <div class="file has-name is-fullwidth">
+                        <label class="file-label">
+                            {{ form.file }}
+                            <span class="file-cta">
+                                <span class="file-label">Escolher arquivo CSV</span>
+                            </span>
+                            <span class="file-name" id="csv-file-name">Nenhum arquivo selecionado</span>
+                        </label>
+                    </div>
+                    {% for error in form.file.errors %}
+                        <p class="help is-danger">{{ error }}</p>
+                    {% endfor %}
+                </div>
+
+                <div class="field mb-4">
+                    <label class="checkbox is-size-7">
+                        {{ form.replace_existing }}
+                        <span class="ml-1">{{ form.replace_existing.label }}</span>
+                    </label>
+                </div>
+
+                <div class="buttons">
+                    <button type="submit" class="button is-link">
+                        Importar escalas
+                    </button>
+                    <a href="{% url 'accounts:schedule_template_csv' %}" class="button is-light">
+                        Baixar modelo de exemplo
+                    </a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {# Card 2: Exportar CSV #}
+    <div class="column is-12-tablet is-5-desktop">
+        <div class="box p-5" style="height: 100%;">
+            <h2 class="title is-5 mb-2">Exportar Escalas (CSV)</h2>
+            <p class="is-size-7 has-text-grey mb-4">
+                Gere uma planilha CSV (compatível com Excel) contendo o CPF, usuário, datas e turnos cadastrados.
+            </p>
+
+            <form method="get" action="{% url 'accounts:schedule_export' %}">
+                <div class="field">
+                    <label class="label is-small">Colaborador (opcional)</label>
+                    <div class="control">
+                        <div class="select is-fullwidth is-small">
+                            <select name="user">
+                                <option value="">Todos os colaboradores</option>
+                                {% for u in users %}
+                                    <option value="{{ u.pk }}">
+                                        {{ u.get_full_name|default:u.username }} (@{{ u.username }}){% if u.profile.formatted_cpf %} · {{ u.profile.formatted_cpf }}{% endif %}
+                                    </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="columns is-variable is-2">
+                    <div class="column is-6">
+                        <div class="field">
+                            <label class="label is-small">Mês</label>
+                            <div class="control">
+                                <div class="select is-fullwidth is-small">
+                                    <select name="month">
+                                        <option value="">Todos</option>
+                                        {% for m_num, m_label in months %}
+                                            <option value="{{ m_num }}" {% if m_num == default_month %}selected{% endif %}>{{ m_label }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="column is-6">
+                        <div class="field">
+                            <label class="label is-small">Ano</label>
+                            <div class="control">
+                                <input type="number" class="input is-small" name="year" value="{{ default_year }}" min="2000" max="2100">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" class="button is-success is-light is-fullwidth mt-2">
+                    Exportar escalas em CSV
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const fileInput = document.querySelector('input[type="file"]');
+    const fileName = document.getElementById('csv-file-name');
+    if (fileInput && fileName) {
+        fileInput.addEventListener('change', () => {
+            if (fileInput.files && fileInput.files.length > 0) {
+                fileName.textContent = fileInput.files[0].name;
+            }
+        });
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,153 @@
+{% extends 'base.html' %}
+
+{% block title %}Pedido de Compra #{{ order.pk }} · SalusERP{% endblock %}
+
+{% block content %}
+<div class="level mb-5">
+    <div class="level-left">
+        <div>
+            <h1 class="title is-3 mb-1">
+                Pedido de Compra #{{ order.pk }}
+                {% if order.status == 'PENDING' %}
+                    <span class="tag is-warning is-light is-medium ml-2">Pendente</span>
+                {% elif order.status == 'PARTIALLY_FULFILLED' %}
+                    <span class="tag is-info is-light is-medium ml-2">Parcialmente Atendido</span>
+                {% elif order.status == 'FULFILLED' %}
+                    <span class="tag is-success is-light is-medium ml-2">Atendido</span>
+                {% else %}
+                    <span class="tag is-danger is-light is-medium ml-2">Cancelado</span>
+                {% endif %}
+            </h1>
+            <p class="subtitle is-6 has-text-grey">
+                Emitido em {{ order.issue_date|date:"d/m/Y" }} por {{ order.requested_by.get_full_name|default:order.requested_by.username }}.
+            </p>
+        </div>
+    </div>
+    <div class="level-right">
+        <div class="buttons">
+            <a href="{% url 'inventory:purchase_order_list' %}" class="button is-light">Voltar</a>
+            <a href="{% url 'inventory:purchase_order_print' order.pk %}" class="button is-light">Imprimir pedido</a>
+            {% if order.can_receive_entry and perms.core.access_entrada_materiais_page and perms.inventory.add_stockmovement %}
+                <a href="{% url 'inventory:entry' %}?entry_type=BY_ORDER&purchase_order={{ order.pk }}" class="button is-success">
+                    Registrar entrada
+                </a>
+            {% endif %}
+            {% if order.is_pending and perms.inventory.change_purchaseorder %}
+                <form method="post" action="{% url 'inventory:purchase_order_cancel' order.pk %}" onsubmit="return confirm('Confirma o cancelamento deste pedido de compra?');" style="display:inline;">
+                    {% csrf_token %}
+                    <button type="submit" class="button is-danger is-light">Cancelar pedido</button>
+                </form>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="box mb-5">
+    <div class="columns is-multiline">
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Fornecedor</p>
+            <p class="has-text-weight-medium">{{ order.supplier.name }}</p>
+            {% if order.supplier.document %}<p class="is-size-7 has-text-grey">{{ order.supplier.document }}</p>{% endif %}
+        </div>
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Solicitante</p>
+            <p>{{ order.requested_by.get_full_name|default:order.requested_by.username }}</p>
+        </div>
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Data de Emissão</p>
+            <p>{{ order.issue_date|date:"d/m/Y" }}</p>
+        </div>
+        {% if order.notes %}
+            <div class="column is-12">
+                <p class="heading has-text-grey">Observações</p>
+                <p>{{ order.notes|linebreaksbr }}</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="box mb-5">
+    <h2 class="title is-5 mb-4">Itens do Pedido</h2>
+    <div class="table-container">
+        <table class="table is-fullwidth is-hoverable">
+            <thead>
+                <tr>
+                    <th>Item / Material</th>
+                    <th class="has-text-right">Solicitado</th>
+                    <th class="has-text-right">Recebido</th>
+                    <th class="has-text-right">Restante</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in order.items.all %}
+                    <tr>
+                        <td class="is-vcentered">
+                            {% if item.material %}
+                                <span class="has-text-weight-medium">{{ item.material }}</span>
+                            {% else %}
+                                <span class="has-text-weight-medium">{{ item.custom_description }}</span>
+                                <span class="tag is-warning is-light is-small ml-1">Não cadastrado</span>
+                            {% endif %}
+                        </td>
+                        <td class="has-text-right is-vcentered">
+                            {{ item.requested_quantity|floatformat:"-3" }}
+                            {% if item.material %}<span class="is-size-7 has-text-grey">{{ item.material.unit }}</span>{% endif %}
+                            {% if item.has_order_conversion %}
+                                <p class="is-size-7 has-text-grey">Pedido: {{ item.display_order_quantity|floatformat:"-3" }} {{ item.display_order_unit }} (×{{ item.conversion_factor|floatformat:"-3" }})</p>
+                            {% endif %}
+                        </td>
+                        <td class="has-text-right is-vcentered has-text-success-dark has-text-weight-semibold">
+                            {{ item.fulfilled_quantity|floatformat:"-3" }}
+                            {% if item.material %}<span class="is-size-7 has-text-grey has-text-weight-normal">{{ item.material.unit }}</span>{% endif %}
+                        </td>
+                        <td class="has-text-right is-vcentered has-text-weight-semibold">
+                            {{ item.remaining_quantity|floatformat:"-3" }}
+                            {% if item.material %}<span class="is-size-7 has-text-grey has-text-weight-normal">{{ item.material.unit }}</span>{% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if entry_movements %}
+    <div class="box">
+        <h2 class="title is-5 mb-4">Entradas Vinculadas</h2>
+        <div class="table-container">
+            <table class="table is-fullwidth is-hoverable is-narrow">
+                <thead>
+                    <tr>
+                        <th>Entrada / NF</th>
+                        <th>Data</th>
+                        <th>Almoxarifado</th>
+                        <th>Status</th>
+                        <th class="has-text-right">Valor Total</th>
+                        <th class="has-text-right">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for mov in entry_movements %}
+                        <tr>
+                            <td class="is-vcentered is-size-7 has-text-weight-semibold">#{{ mov.pk }}{% if mov.document_number %} · {{ mov.document_number }}{% endif %}</td>
+                            <td class="is-vcentered is-size-7">{{ mov.created_at|date:"d/m/Y H:i" }}</td>
+                            <td class="is-vcentered is-size-7">{{ mov.destination_warehouse.name }}</td>
+                            <td class="is-vcentered">
+                                {% if mov.is_cancelled %}
+                                    <span class="tag is-danger is-light is-small">Cancelada</span>
+                                {% else %}
+                                    <span class="tag is-success is-light is-small">Confirmada</span>
+                                {% endif %}
+                            </td>
+                            <td class="has-text-right is-vcentered is-size-7 has-text-weight-semibold">R$ {{ mov.total_cost|floatformat:2 }}</td>
+                            <td class="has-text-right is-vcentered">
+                                <a href="{% url 'inventory:movement_detail' mov.pk %}" class="button is-light is-small">Detalhes</a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,177 @@
+{% extends 'base.html' %}
+{% load pagination_tags %}
+
+{% block title %}Categorias · SalusERP{% endblock %}
+
+{% block content %}
+<div class="level mb-5">
+    <div class="level-left">
+        <div>
+            <h1 class="title is-3 mb-1">Categorias de Materiais</h1>
+            <p class="subtitle is-6 has-text-grey">
+                Defina as regras de rastreabilidade (lote e validade) por categoria de item.
+            </p>
+        </div>
+    </div>
+    <div class="level-right">
+        <div class="buttons">
+            {% if perms.core.access_materiais_page %}
+                <a href="{% url 'materials:list' %}" class="button is-light">
+                    Ver materiais
+                </a>
+            {% endif %}
+            {% if perms.materials.add_category %}
+                <a href="{% url 'materials:category_create' %}" class="button is-link">
+                    Nova categoria
+                </a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="box mb-5">
+    <form method="get" class="columns is-multiline is-vcentered is-variable is-2">
+        <div class="column is-12-tablet is-5-desktop">
+            <div class="control">
+                <input
+                    class="input"
+                    type="text"
+                    name="q"
+                    value="{{ search_query }}"
+                    placeholder="Buscar por nome ou descrição..."
+                >
+            </div>
+        </div>
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="control">
+                <div class="select is-fullwidth">
+                    <select name="tracking" aria-label="Filtrar por rastreabilidade">
+                        <option value="" {% if not tracking_filter %}selected{% endif %}>Toda rastreabilidade</option>
+                        <option value="batch" {% if tracking_filter == 'batch' %}selected{% endif %}>Controla lote</option>
+                        <option value="expiration" {% if tracking_filter == 'expiration' %}selected{% endif %}>Controla validade</option>
+                        <option value="any" {% if tracking_filter == 'any' %}selected{% endif %}>Lote ou validade</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="column is-6-tablet is-2-desktop">
+            <div class="control">
+                <div class="select is-fullwidth">
+                    <select name="status" aria-label="Filtrar por status">
+                        <option value="" {% if not status_filter %}selected{% endif %}>Todos os status</option>
+                        <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Ativas</option>
+                        <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inativas</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="column is-12-tablet is-2-desktop">
+            <div class="buttons is-right">
+                <button type="submit" class="button is-link is-light is-fullwidth">Filtrar</button>
+            </div>
+        </div>
+        {% if search_query or tracking_filter or status_filter %}
+            <div class="column is-12 pt-0">
+                <a href="{% url 'materials:category_list' %}" class="is-size-7 has-text-grey">
+                    Limpar filtros aplicados
+                </a>
+            </div>
+        {% endif %}
+    </form>
+</div>
+
+<div class="box">
+    {% if categories %}
+        <div class="table-container">
+            <table class="table is-fullwidth is-hoverable">
+                <thead>
+                    <tr>
+                        {% sort_th 'name' 'Categoria' %}
+                        {% sort_th 'tracking' 'Rastreabilidade' %}
+                        {% sort_th 'materials' 'Materiais' %}
+                        {% sort_th 'status' 'Status' %}
+                        {% if perms.materials.change_category or perms.materials.delete_category %}
+                            <th class="has-text-right">Ações</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for category in categories %}
+                        <tr>
+                            <td class="is-vcentered">
+                                <p class="has-text-weight-medium">
+                                    {{ category.name }}
+                                    {% if category.has_extra_profile %}
+                                        <span class="tag is-link is-light is-small ml-1">{{ category.extra_profile_label }}</span>
+                                    {% endif %}
+                                </p>
+                                {% if category.description %}
+                                    <p class="is-size-7 has-text-grey">{{ category.description|truncatechars:80 }}</p>
+                                {% endif %}
+                            </td>
+                            <td class="is-vcentered">
+                                {% if category.track_batch or category.track_expiration %}
+                                    <div class="tags mb-0">
+                                        {% if category.track_batch %}
+                                            <span class="tag is-info is-light">Lote</span>
+                                        {% endif %}
+                                        {% if category.track_expiration %}
+                                            <span class="tag is-warning is-light">Validade</span>
+                                        {% endif %}
+                                    </div>
+                                {% else %}
+                                    <span class="is-size-7 has-text-grey-light">Sem rastreamento</span>
+                                {% endif %}
+                            </td>
+                            <td class="is-vcentered">
+                                <span class="tag is-light">{{ category.materials_count }}</span>
+                            </td>
+                            <td class="is-vcentered">
+                                {% if category.is_active %}
+                                    <span class="tag is-success is-light">Ativa</span>
+                                {% else %}
+                                    <span class="tag is-light">Inativa</span>
+                                {% endif %}
+                            </td>
+                            {% if perms.materials.change_category or perms.materials.delete_category %}
+                                <td class="has-text-right is-vcentered">
+                                    <div class="buttons is-right are-small">
+                                        {% if perms.materials.change_category %}
+                                            <a href="{% url 'materials:category_update' category.pk %}" class="button is-light">
+                                                Editar
+                                            </a>
+                                        {% endif %}
+                                        {% if perms.materials.delete_category %}
+                                            <a href="{% url 'materials:category_delete' category.pk %}" class="button is-danger is-light">
+                                                Excluir
+                                            </a>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            {% endif %}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% include 'partials/pagination.html' %}
+    {% else %}
+        <div class="has-text-centered py-6">
+            <p class="title is-5 has-text-grey mb-2">Nenhuma categoria encontrada</p>
+            <p class="is-size-6 has-text-grey-light mb-4">
+                {% if search_query or tracking_filter or status_filter %}
+                    Tente ajustar os filtros da busca.
+                {% else %}
+                    Cadastre categorias como Alimentício, Medicamentos ou Material de Escritório para começar.
+                {% endif %}
+            </p>
+            {% if not search_query and not tracking_filter and not status_filter and perms.materials.add_category %}
+                <a href="{% url 'materials:category_create' %}" class="button is-link is-light">
+                    Cadastrar categoria
+                </a>
+            {% endif %}
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

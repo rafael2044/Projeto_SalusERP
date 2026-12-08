@@ -1,0 +1,111 @@
+{% extends 'base.html' %}
+{% load pagination_tags %}
+
+{% block title %}Tipos de EPI · SalusERP{% endblock %}
+
+{% block content %}
+<div class="level mb-5">
+    <div class="level-left">
+        <div>
+            <h1 class="title is-3 mb-1">Tipos de EPI</h1>
+            <p class="subtitle is-6 has-text-grey">
+                Classifique os EPIs por tipo de proteção (ex.: Auditiva, Respiratória, Ocular, Calçados).
+            </p>
+        </div>
+    </div>
+    <div class="level-right">
+        <div class="buttons">
+            {% if perms.core.access_epis_page %}
+                <a href="{% url 'safety:epi_list' %}" class="button is-light">Ver EPIs</a>
+            {% endif %}
+            {% if perms.safety.add_epitype %}
+                <a href="{% url 'safety:type_create' %}" class="button is-link">Novo tipo</a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="box mb-5">
+    <form method="get" class="columns is-multiline is-vcentered is-variable is-2">
+        <div class="column is-12-tablet is-7-desktop">
+            <div class="control">
+                <input class="input" type="text" name="q" value="{{ search_query }}" placeholder="Buscar por nome ou descrição...">
+            </div>
+        </div>
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="control">
+                <div class="select is-fullwidth">
+                    <select name="status" aria-label="Filtrar por status">
+                        <option value="" {% if not status_filter %}selected{% endif %}>Todos os status</option>
+                        <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Ativos</option>
+                        <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inativos</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="column is-6-tablet is-2-desktop">
+            <button type="submit" class="button is-link is-light is-fullwidth">Filtrar</button>
+        </div>
+        {% if search_query or status_filter %}
+            <div class="column is-12 pt-0">
+                <a href="{% url 'safety:type_list' %}" class="is-size-7 has-text-grey">Limpar filtros aplicados</a>
+            </div>
+        {% endif %}
+    </form>
+</div>
+
+<div class="box">
+    {% if epi_types %}
+        <div class="table-container">
+            <table class="table is-fullwidth is-hoverable">
+                <thead>
+                    <tr>
+                        {% sort_th 'name' 'Tipo de EPI' %}
+                        {% sort_th 'epis' 'EPIs' %}
+                        {% sort_th 'status' 'Status' %}
+                        {% if perms.safety.change_epitype or perms.safety.delete_epitype %}
+                            <th class="has-text-right">Ações</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in epi_types %}
+                        <tr>
+                            <td class="is-vcentered">
+                                <p class="has-text-weight-medium">{{ item.name }}</p>
+                                {% if item.description %}
+                                    <p class="is-size-7 has-text-grey">{{ item.description|truncatechars:80 }}</p>
+                                {% endif %}
+                            </td>
+                            <td class="is-vcentered"><span class="tag is-light">{{ item.epis_count }}</span></td>
+                            <td class="is-vcentered">
+                                {% if item.is_active %}<span class="tag is-success is-light">Ativo</span>{% else %}<span class="tag is-light">Inativo</span>{% endif %}
+                            </td>
+                            {% if perms.safety.change_epitype or perms.safety.delete_epitype %}
+                                <td class="has-text-right is-vcentered">
+                                    <div class="buttons is-right are-small">
+                                        {% if perms.safety.change_epitype %}
+                                            <a href="{% url 'safety:type_update' item.pk %}" class="button is-light">Editar</a>
+                                        {% endif %}
+                                        {% if perms.safety.delete_epitype %}
+                                            <a href="{% url 'safety:type_delete' item.pk %}" class="button is-danger is-light">Excluir</a>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            {% endif %}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include 'partials/pagination.html' %}
+    {% else %}
+        <div class="has-text-centered py-6">
+            <p class="title is-5 has-text-grey mb-2">Nenhum tipo de EPI encontrado</p>
+            {% if not search_query and not status_filter and perms.safety.add_epitype %}
+                <a href="{% url 'safety:type_create' %}" class="button is-link is-light mt-3">Cadastrar tipo de EPI</a>
+            {% endif %}
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

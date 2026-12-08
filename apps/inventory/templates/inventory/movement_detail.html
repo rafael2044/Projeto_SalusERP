@@ -1,0 +1,413 @@
+{% extends 'base.html' %}
+
+{% block title %}Movimentação #{{ movement.pk }} · SalusERP{% endblock %}
+
+{% block content %}
+<div class="level mb-5">
+    <div class="level-left">
+        <div>
+            <h1 class="title is-3 mb-1">
+                Movimentação #{{ movement.pk }}
+                {% if movement.movement_type == 'ENTRY' %}
+                    <span class="tag is-success is-light is-medium ml-2">Entrada</span>
+                {% elif movement.movement_type == 'EXIT' %}
+                    <span class="tag is-warning is-light is-medium ml-2">Saída</span>
+                {% elif movement.movement_type == 'RETURN' %}
+                    <span class="tag is-info is-light is-medium ml-2">Devolução</span>
+                {% elif movement.movement_type == 'ADJUSTMENT' %}
+                    <span class="tag is-primary is-light is-medium ml-2">Ajuste de Inventário</span>
+                {% else %}
+                    <span class="tag is-link is-light is-medium ml-2">Transferência</span>
+                {% endif %}
+                {% if movement.is_cancelled %}
+                    <span class="tag is-danger is-light is-medium ml-1">Cancelada</span>
+                {% else %}
+                    <span class="tag is-light is-medium ml-1">Confirmada</span>
+                {% endif %}
+            </h1>
+            <p class="subtitle is-6 has-text-grey">
+                Registrada em {{ movement.created_at|date:"d/m/Y \à\s H:i" }} por {{ movement.created_by.username }}.
+            </p>
+        </div>
+    </div>
+    <div class="level-right">
+        <div class="buttons">
+            <a href="{% url 'inventory:movement_print' movement.pk %}" class="button is-light">
+                Imprimir comprovante
+            </a>
+            {% if has_pending_return and perms.inventory.add_stockmovement %}
+                <a href="{% url 'inventory:exit_return' movement.pk %}" class="button is-info is-light">
+                    Registrar devolução
+                </a>
+            {% endif %}
+            <a href="{% url 'inventory:movement_list' %}" class="button is-light">
+                Voltar ao histórico
+            </a>
+        </div>
+    </div>
+</div>
+
+{% if movement.is_cancelled %}
+    <div class="notification is-danger is-light mb-5">
+        <p class="has-text-weight-semibold">Esta movimentação foi cancelada e seus saldos foram estornados.</p>
+        <p class="is-size-7 mt-1">
+            Cancelada em {{ movement.cancelled_at|date:"d/m/Y \à\s H:i" }}
+            {% if movement.cancelled_by %} por {{ movement.cancelled_by.username }}{% endif %}.
+            {% if movement.cancellation_reason %}
+                Motivo: {{ movement.cancellation_reason }}
+            {% endif %}
+        </p>
+    </div>
+{% endif %}
+
+<div class="box mb-5">
+    <div class="columns is-multiline">
+        {% if movement.movement_type == 'ENTRY' %}
+            <div class="column is-12-mobile is-4-tablet">
+                <p class="heading has-text-grey">Tipo de Entrada</p>
+                <p class="has-text-weight-medium">{{ movement.get_entry_type_display|default:"Compra (Padrão)" }}</p>
+            </div>
+            <div class="column is-12-mobile is-4-tablet">
+                <p class="heading has-text-grey">
+                    {% if movement.entry_type == 'DONATION' %}Doador{% elif movement.entry_type == 'LOAN' %}Parceiro / Devolvido por{% else %}Fornecedor{% endif %}
+                </p>
+                <p class="has-text-weight-medium">
+                    {% if movement.supplier %}{{ movement.supplier.name }}{% elif movement.collaborator %}{{ movement.collaborator.get_full_name|default:movement.collaborator.username }}{% else %}—{% endif %}
+                </p>
+            </div>
+            <div class="column is-12-mobile is-4-tablet">
+                <p class="heading has-text-grey">Almoxarifado de Destino</p>
+                <p class="has-text-weight-medium">{{ movement.destination_warehouse.name }}</p>
+            </div>
+        {% elif movement.movement_type == 'EXIT' %}
+            <div class="column is-12-mobile is-4-tablet">
+                <p class="heading has-text-grey">Tipo de Saída</p>
+                <p class="has-text-weight-medium">
+                    {{ movement.get_exit_type_display|default:"Setor / Centro de Custo" }}
+                    {% if movement.return_status == 'RETURNED' %}
+                        <span class="tag is-success is-light ml-1">Devolvido</span>
+                    {% elif movement.return_status == 'PARTIAL' %}
+                        <span class="tag is-info is-light ml-1">Parcialmente Devolvido</span>
+                    {% elif movement.return_status == 'PENDING' %}
+                        <span class="tag {% if movement.is_loan_overdue %}is-danger{% else %}is-warning{% endif %} is-light ml-1">
+                            {% if movement.is_loan_overdue %}Empréstimo Atrasado{% else %}Pendente{% endif %}
+                        </span>
+                    {% endif %}
+                </p>
+            </div>
+            <div class="column is-12-mobile is-4-tablet">
+                <p class="heading has-text-grey">Almoxarifado de Origem</p>
+                <p class="has-text-weight-medium">{{ movement.source_warehouse.name }}</p>
+            </div>
+            {% if movement.cost_center %}
+                <div class="column is-12-mobile is-4-tablet">
+                    <p class="heading has-text-grey">Setor / Centro de Custo</p>
+                    <p class="has-text-weight-medium">{{ movement.cost_center }}</p>
+                </div>
+            {% endif %}
+            {% if movement.collaborator %}
+                <div class="column is-12-mobile is-4-tablet">
+                    <p class="heading has-text-grey">Colaborador</p>
+                    <p class="has-text-weight-medium">{{ movement.collaborator.get_full_name|default:movement.collaborator.username }}</p>
+                </div>
+            {% endif %}
+            {% if movement.supplier %}
+                <div class="column is-12-mobile is-4-tablet">
+                    <p class="heading has-text-grey">{% if movement.exit_type == 'DONATION' %}Empresa Beneficiada{% else %}Empresa / Parceiro{% endif %}</p>
+                    <p class="has-text-weight-medium">{{ movement.supplier.name }}</p>
+                </div>
+            {% endif %}
+            {% if movement.expected_return_date %}
+                <div class="column is-12-mobile is-4-tablet">
+                    <p class="heading has-text-grey">Data Prevista de Devolução</p>
+                    <p class="{% if movement.is_loan_overdue %}has-text-danger has-text-weight-semibold{% else %}has-text-weight-medium{% endif %}">
+                        {{ movement.expected_return_date|date:"d/m/Y" }}
+                    </p>
+                </div>
+            {% endif %}
+            {% if movement.recipient %}
+                <div class="column is-12-mobile is-4-tablet">
+                    <p class="heading has-text-grey">Solicitante / Retirado por</p>
+                    <p>{{ movement.recipient }}</p>
+                </div>
+            {% endif %}
+        {% elif movement.movement_type == 'RETURN' %}
+            <div class="column is-12-mobile is-4-tablet">
+                <p class="heading has-text-grey">Setor / Centro de Custo</p>
+                <p class="has-text-weight-medium">
+                    {% if movement.cost_center %}{{ movement.cost_center }}{% else %}—{% endif %}
+                </p>
+            </div>
+            <div class="column is-12-mobile is-4-tablet">
+                <p class="heading has-text-grey">Almoxarifado de Destino</p>
+                <p class="has-text-weight-medium">{{ movement.destination_warehouse.name }}</p>
+            </div>
+            <div class="column is-12-mobile is-4-tablet">
+                <p class="heading has-text-grey">Devolvido por</p>
+                <p>{{ movement.recipient|default:"—" }}</p>
+            </div>
+        {% else %}
+            <div class="column is-12-mobile is-4-tablet">
+                <p class="heading has-text-grey">Almoxarifado de Origem</p>
+                <p class="has-text-weight-medium">{{ movement.source_warehouse.name }}</p>
+            </div>
+            <div class="column is-12-mobile is-4-tablet">
+                <p class="heading has-text-grey">Almoxarifado de Destino</p>
+                <p class="has-text-weight-medium">{{ movement.destination_warehouse.name }}</p>
+            </div>
+        {% endif %}
+
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Documento / Nota Fiscal</p>
+            <p>{{ movement.document_number|default:"—" }}</p>
+        </div>
+
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">Valor Total da Movimentação</p>
+            <p class="has-text-weight-semibold">R$ {{ movement.total_cost|floatformat:2 }}</p>
+        </div>
+
+        {% if movement.purchase_order %}
+            <div class="column is-12-mobile is-4-tablet">
+                <p class="heading has-text-grey">Pedido de Compra</p>
+                <p>
+                    <a href="{% url 'inventory:purchase_order_detail' movement.purchase_order.pk %}" class="has-text-link has-text-weight-semibold">
+                        PC #{{ movement.purchase_order.pk }} →
+                    </a>
+                </p>
+            </div>
+        {% endif %}
+
+        {% if movement.source_movement %}
+            <div class="column is-12-mobile is-4-tablet">
+                <p class="heading has-text-grey">Saída de Origem</p>
+                <p>
+                    <a href="{% url 'inventory:movement_detail' movement.source_movement.pk %}" class="has-text-link has-text-weight-semibold">
+                        Saída #{{ movement.source_movement.pk }} →
+                    </a>
+                </p>
+            </div>
+        {% endif %}
+
+        {% if material_request %}
+            <div class="column is-12-mobile is-4-tablet">
+                <p class="heading has-text-grey">Pedido Vinculado</p>
+                <p>
+                    <a href="{% url 'inventory:request_detail' material_request.pk %}" class="has-text-link has-text-weight-semibold">
+                        Pedido #{{ material_request.pk }} →
+                    </a>
+                </p>
+            </div>
+        {% endif %}
+
+        {% if movement.notes %}
+            <div class="column is-12">
+                <p class="heading has-text-grey">Observações</p>
+                <p class="has-text-grey-dark">{{ movement.notes|linebreaksbr }}</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+{% if invoice %}
+    <div class="box mb-5">
+        <h2 class="title is-5 mb-4">Dados da Nota Fiscal</h2>
+        <div class="columns is-multiline">
+            <div class="column is-6-mobile is-3-tablet">
+                <p class="heading has-text-grey">Número Nota/Doc</p>
+                <p class="has-text-weight-medium">{{ invoice.number }}</p>
+            </div>
+            <div class="column is-6-mobile is-3-tablet">
+                <p class="heading has-text-grey">Série</p>
+                <p>{{ invoice.series|default:"—" }}</p>
+            </div>
+            <div class="column is-6-mobile is-3-tablet">
+                <p class="heading has-text-grey">Data da Nota</p>
+                <p>{{ invoice.issue_date|date:"d/m/Y" }}</p>
+            </div>
+            <div class="column is-6-mobile is-3-tablet">
+                <p class="heading has-text-grey">Data de Vencimento</p>
+                <p>{% if invoice.due_date %}{{ invoice.due_date|date:"d/m/Y" }}{% else %}—{% endif %}</p>
+            </div>
+            <div class="column is-6-mobile is-3-tablet">
+                <p class="heading has-text-grey">Data de Lançamento</p>
+                <p>{{ invoice.entry_date|date:"d/m/Y" }}</p>
+            </div>
+            <div class="column is-6-mobile is-3-tablet">
+                <p class="heading has-text-grey">Data de Recebimento</p>
+                <p>{{ invoice.received_date|date:"d/m/Y" }}</p>
+            </div>
+            <div class="column is-6-mobile is-3-tablet">
+                <p class="heading has-text-grey">Total dos Produtos</p>
+                <p>R$ {{ invoice.products_total|floatformat:2 }}</p>
+            </div>
+            <div class="column is-6-mobile is-3-tablet">
+                <p class="heading has-text-grey">Frete / Desconto</p>
+                <p class="is-size-7">
+                    <span class="has-text-grey">Frete:</span> R$ {{ invoice.freight|floatformat:2 }} ·
+                    <span class="has-text-grey">Desc.:</span> R$ {{ invoice.discount|floatformat:2 }}
+                </p>
+            </div>
+            <div class="column is-12">
+                <p class="heading has-text-grey">Valor Total da Nota</p>
+                <p class="title is-5 mb-0">R$ {{ invoice.total_amount|floatformat:2 }}</p>
+            </div>
+        </div>
+    </div>
+{% endif %}
+
+<div class="box mb-5">
+    <h2 class="title is-5 mb-4">Materiais Movimentados ({{ movement.items.count }})</h2>
+    <div class="table-container">
+        <table class="table is-fullwidth is-hoverable">
+            <thead>
+                <tr>
+                    <th>Material</th>
+                    <th>Lote</th>
+                    <th>Validade</th>
+                    <th class="has-text-right">Quantidade</th>
+                    <th class="has-text-right">Custo Unit.</th>
+                    <th class="has-text-right">Valor Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in movement.items.all %}
+                    <tr>
+                        <td class="is-vcentered">
+                            <a href="{% url 'materials:detail' item.material.pk %}" class="has-text-weight-medium has-text-dark">
+                                {{ item.material.name }}
+                            </a>
+                            {% if item.material.sku %}
+                                <p class="is-size-7 has-text-grey">SKU: {{ item.material.sku }}</p>
+                            {% endif %}
+                            {% with asset_logs=item.it_asset_logs.all %}
+                                {% if asset_logs %}
+                                    <div class="tags mt-1 mb-0">
+                                        {% for alog in asset_logs %}
+                                            <span class="tag is-link is-light is-small">
+                                                {% if alog.asset.asset_tag %}{{ alog.asset.asset_tag }}{% endif %}
+                                                {% if alog.asset.asset_tag and alog.asset.serial_number %} · {% endif %}
+                                                {% if alog.asset.serial_number %}SN: {{ alog.asset.serial_number }}{% endif %}
+                                            </span>
+                                        {% endfor %}
+                                    </div>
+                                {% endif %}
+                            {% endwith %}
+                        </td>
+                        <td class="is-vcentered">
+                            {% if item.batch_number %}
+                                <span class="tag is-info is-light">{{ item.batch_number }}</span>
+                            {% else %}
+                                <span class="has-text-grey-light">—</span>
+                            {% endif %}
+                        </td>
+                        <td class="is-vcentered">
+                            {% if item.expiration_date %}
+                                <span class="tag is-warning is-light">{{ item.expiration_date|date:"d/m/Y" }}</span>
+                            {% else %}
+                                <span class="has-text-grey-light">—</span>
+                            {% endif %}
+                        </td>
+                        <td class="has-text-right is-vcentered">
+                            <span class="has-text-weight-semibold {% if movement.is_cancelled %}has-text-grey-light{% endif %}">
+                                {% if movement.movement_type == 'ENTRY' or movement.movement_type == 'RETURN' %}+{% elif movement.movement_type == 'EXIT' %}-{% endif %}{{ item.quantity|floatformat:"-3" }}
+                            </span>
+                            <span class="is-size-7 has-text-grey">{{ item.material.unit }}</span>
+                            {% if item.has_unit_conversion %}
+                                <p class="is-size-7 has-text-grey">
+                                    NF: {{ item.entry_quantity|floatformat:"-3" }} {{ item.entry_unit }} (×{{ item.conversion_factor|floatformat:"-3" }})
+                                </p>
+                            {% endif %}
+                        </td>
+                        <td class="has-text-right is-vcentered is-size-7 has-text-grey-dark">
+                            R$ {{ item.unit_cost|floatformat:2 }}
+                            {% if item.has_unit_conversion %}
+                                <p class="has-text-grey">
+                                    NF: R$ {{ item.entry_unit_cost|floatformat:2 }} / {{ item.entry_unit }}
+                                </p>
+                            {% endif %}
+                        </td>
+                        <td class="has-text-right is-vcentered has-text-weight-semibold">
+                            R$ {{ item.total_cost|floatformat:2 }}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if linked_returns %}
+    <div class="box mb-5">
+        <h2 class="title is-5 mb-4">Devoluções Vinculadas</h2>
+        <div class="table-container">
+            <table class="table is-fullwidth is-hoverable is-narrow">
+                <thead>
+                    <tr>
+                        <th>Devolução</th>
+                        <th>Data</th>
+                        <th>Status</th>
+                        <th>Itens devolvidos</th>
+                        <th class="has-text-right">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ret in linked_returns %}
+                        <tr>
+                            <td class="is-vcentered is-size-7 has-text-weight-semibold">
+                                #{{ ret.pk }}{% if ret.document_number %} · {{ ret.document_number }}{% endif %}
+                            </td>
+                            <td class="is-vcentered is-size-7">{{ ret.created_at|date:"d/m/Y H:i" }}</td>
+                            <td class="is-vcentered">
+                                {% if ret.is_cancelled %}
+                                    <span class="tag is-danger is-light is-small">Cancelada</span>
+                                {% else %}
+                                    <span class="tag is-success is-light is-small">Confirmada</span>
+                                {% endif %}
+                            </td>
+                            <td class="is-vcentered is-size-7">
+                                {% for ri in ret.items.all %}
+                                    <p>{{ ri.material.name }} ({{ ri.quantity|floatformat:"-3" }} {{ ri.material.unit }})</p>
+                                {% endfor %}
+                            </td>
+                            <td class="has-text-right is-vcentered">
+                                <a href="{% url 'inventory:movement_detail' ret.pk %}" class="button is-light is-small">Detalhes</a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endif %}
+
+{% if not movement.is_cancelled and perms.inventory.change_stockmovement %}
+    <div class="box">
+        <h2 class="title is-5 has-text-danger mb-2">Cancelar movimentação</h2>
+        <p class="is-size-6 has-text-grey mb-4">
+            Ao cancelar, todos os saldos movimentados por estes itens serão estornados automaticamente.
+            {% if material_request %}
+                O Pedido #{{ material_request.pk }} vinculado voltará para o status <strong>Pendente</strong>.
+            {% endif %}
+        </p>
+
+        <form method="post" action="{% url 'inventory:movement_cancel' movement.pk %}" onsubmit="return confirm('Confirma o cancelamento desta movimentação e o estorno de todos os itens?');">
+            {% csrf_token %}
+            <div class="columns is-vcentered">
+                <div class="column is-8">
+                    <div class="field mb-0">
+                        <div class="control">
+                            {{ cancel_form.cancellation_reason }}
+                        </div>
+                    </div>
+                </div>
+                <div class="column is-4 has-text-right">
+                    <button type="submit" class="button is-danger is-light is-fullwidth">
+                        Cancelar e estornar saldos
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+{% endif %}
+{% endblock %}

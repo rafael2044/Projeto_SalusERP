@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if object %}Editar Unidade{% else %}Nova Unidade{% endif %} · SalusERP{% endblock %}
+
+{% block content %}
+<div class="columns is-centered">
+    <div class="column is-12-tablet is-7-desktop">
+        <div class="level mb-5">
+            <div class="level-left">
+                <div>
+                    <h1 class="title is-3 mb-1">
+                        {% if object %}Editar Unidade de Medida{% else %}Nova Unidade de Medida{% endif %}
+                    </h1>
+                    <p class="subtitle is-6 has-text-grey">
+                        {% if object %}Atualize a sigla, descrição ou status da unidade.{% else %}Cadastre uma nova unidade para usar nos materiais.{% endif %}
+                    </p>
+                </div>
+            </div>
+            <div class="level-right">
+                <a href="{% url 'materials:unit_list' %}" class="button is-light">Voltar</a>
+            </div>
+        </div>
+
+        <div class="box">
+            <form method="post" novalidate>
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                    <div class="notification is-danger is-light">
+                        {% for error in form.non_field_errors %}
+                            <p>{{ error }}</p>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+
+                <div class="columns is-multiline">
+                    <div class="column is-12-mobile is-4-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.code.id_for_label }}">
+                                {{ form.code.label }} <span class="has-text-danger">*</span>
+                            </label>
+                            <div class="control">
+                                {{ form.code }}
+                            </div>
+                            {% if form.code.help_text %}
+                                <p class="help">{{ form.code.help_text }}</p>
+                            {% endif %}
+                            {% for error in form.code.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-mobile is-8-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.name.id_for_label }}">
+                                {{ form.name.label }} <span class="has-text-danger">*</span>
+                            </label>
+                            <div class="control">
+                                {{ form.name }}
+                            </div>
+                            {% if form.name.help_text %}
+                                <p class="help">{{ form.name.help_text }}</p>
+                            {% endif %}
+                            {% for error in form.name.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12">
+                        <div class="field">
+                            <label class="checkbox">
+                                {{ form.is_active }}
+                                <span class="ml-1">Unidade ativa (disponível para novos materiais)</span>
+                            </label>
+                            {% for error in form.is_active.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <hr>
+
+                <div class="buttons is-right">
+                    <a href="{% url 'materials:unit_list' %}" class="button is-light">Cancelar</a>
+                    <button type="submit" class="button is-link">
+                        {% if object %}Salvar alterações{% else %}Cadastrar unidade{% endif %}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

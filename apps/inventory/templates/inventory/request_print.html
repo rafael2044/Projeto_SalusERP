@@ -1,0 +1,145 @@
+{% extends 'base.html' %}
+
+{% block title %}Solicitação de Material #{{ material_request.pk }} · Impressão{% endblock %}
+
+{% block extra_css %}
+<style>
+    .print-sheet {
+        max-width: 900px;
+        margin: 0 auto;
+    }
+    .signature-line {
+        border-top: 1px solid #4a5568;
+        margin-top: 3.2rem;
+        padding-top: 0.4rem;
+        text-align: center;
+        font-size: 0.8rem;
+        color: #4a5568;
+    }
+    @media print {
+        .no-print { display: none !important; }
+        main.section { padding: 0 !important; }
+        .container, .print-sheet { max-width: 100% !important; width: 100% !important; margin: 0 !important; }
+        .box { box-shadow: none !important; border: 1px solid #d1d5db !important; }
+        body { font-size: 11px !important; }
+        table.table th, table.table td { padding: 0.35rem 0.45rem !important; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="print-sheet">
+    <div class="level mb-4 no-print">
+        <div class="level-left">
+            <a href="{% url 'inventory:request_detail' material_request.pk %}" class="button is-light">
+                Voltar ao pedido
+            </a>
+        </div>
+        <div class="level-right">
+            <button type="button" class="button is-link" onclick="window.print()">
+                Imprimir folha de solicitação
+            </button>
+        </div>
+    </div>
+
+    <div class="box p-5">
+        <div class="is-flex is-justify-content-space-between is-align-items-flex-start mb-4" style="border-bottom: 2px solid #1f2937; padding-bottom: 0.75rem;">
+            <div>
+                <h1 class="title is-4 mb-1">
+                    {% if material_request.is_transfer_request %}
+                        SOLICITAÇÃO ENTRE ALMOXARIFADOS #{{ material_request.pk }}
+                    {% else %}
+                        FOLHA DE SOLICITAÇÃO — PEDIDO INTERNO #{{ material_request.pk }}
+                    {% endif %}
+                </h1>
+                <p class="is-size-7 has-text-grey">
+                    Via de confirmação de solicitação de materiais
+                </p>
+            </div>
+            <div class="has-text-right is-size-7">
+                <div><strong>Data:</strong> {{ material_request.created_at|date:"d/m/Y H:i" }}</div>
+                <div><strong>Status:</strong> {{ material_request.get_status_display }}</div>
+            </div>
+        </div>
+
+        {% if material_request.is_cancelled %}
+            <div class="notification is-danger is-light py-2 px-3 mb-4 is-size-7">
+                <strong>ATENÇÃO:</strong> Este pedido encontra-se <strong>CANCELADO</strong>.
+            </div>
+        {% endif %}
+
+        <div class="columns is-multiline is-size-7 mb-4">
+            <div class="column is-6">
+                <div><strong>Solicitante:</strong> {{ material_request.requested_by.get_full_name|default:material_request.requested_by.username }}</div>
+                <div><strong>Almoxarifado de Origem:</strong> {{ material_request.warehouse.name }}</div>
+            </div>
+            <div class="column is-6">
+                {% if material_request.is_transfer_request %}
+                    <div><strong>Almoxarifado Solicitante (Destino):</strong> {{ material_request.destination_warehouse.name }}</div>
+                {% else %}
+                    <div><strong>Setor / Centro de Custo:</strong> {{ material_request.cost_center }}</div>
+                {% endif %}
+                {% if material_request.fulfilled_by %}
+                    <div>
+                        <strong>Atendido por:</strong>
+                        {{ material_request.fulfilled_by.get_full_name|default:material_request.fulfilled_by.username }}
+                        {% if material_request.fulfilled_at %}em {{ material_request.fulfilled_at|date:"d/m/Y H:i" }}{% endif %}
+                    </div>
+                {% endif %}
+            </div>
+            {% if material_request.notes %}
+                <div class="column is-12 pt-1">
+                    <strong>Observações:</strong> {{ material_request.notes }}
+                </div>
+            {% endif %}
+        </div>
+
+        <table class="table is-fullwidth is-bordered is-narrow is-size-7">
+            <thead>
+                <tr>
+                    <th style="width: 40px;">#</th>
+                    <th>Material / SKU</th>
+                    <th style="width: 70px;">Unid.</th>
+                    <th class="has-text-right" style="width: 110px;">Qtd. Solicitada</th>
+                    <th class="has-text-right" style="width: 110px;">Qtd. Atendida</th>
+                    <th class="has-text-right" style="width: 110px;">Pendente</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in material_request.items.all %}
+                    <tr>
+                        <td>{{ forloop.counter }}</td>
+                        <td>
+                            <strong>{{ item.material.name }}</strong>
+                            {% if item.material.sku %} <span class="has-text-grey">({{ item.material.sku }})</span>{% endif %}
+                        </td>
+                        <td>{{ item.material.unit.code }}</td>
+                        <td class="has-text-right">{{ item.requested_quantity|floatformat:"-3" }}</td>
+                        <td class="has-text-right">{{ item.fulfilled_quantity|floatformat:"-3" }}</td>
+                        <td class="has-text-right">{{ item.remaining_quantity|floatformat:"-3" }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <div class="columns mt-6">
+            <div class="column is-4">
+                <div class="signature-line">
+                    Solicitante<br>
+                    <span class="is-size-7">{{ material_request.requested_by.get_full_name|default:material_request.requested_by.username }}</span>
+                </div>
+            </div>
+            <div class="column is-4">
+                <div class="signature-line">
+                    Responsável pelo Almoxarifado
+                </div>
+            </div>
+            <div class="column is-4">
+                <div class="signature-line">
+                    Recebedor / Conferência
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

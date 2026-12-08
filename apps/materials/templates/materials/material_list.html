@@ -1,0 +1,210 @@
+{% extends 'base.html' %}
+{% load pagination_tags %}
+
+{% block title %}Materiais · SalusERP{% endblock %}
+
+{% block content %}
+<div class="level mb-5">
+    <div class="level-left">
+        <div>
+            <h1 class="title is-3 mb-1">Materiais</h1>
+            <p class="subtitle is-6 has-text-grey">
+                Catálogo generalista de itens, com suporte a imagem e rastreabilidade opcional.
+            </p>
+        </div>
+    </div>
+    <div class="level-right">
+        <div class="buttons">
+            {% if perms.core.access_categorias_page %}
+                <a href="{% url 'materials:category_list' %}" class="button is-light">
+                    Categorias
+                </a>
+            {% endif %}
+            {% if perms.materials.add_material %}
+                <a href="{% url 'materials:create' %}" class="button is-link">
+                    Novo material
+                </a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="box mb-5">
+    <form method="get" class="columns is-multiline is-vcentered is-variable is-2">
+        <div class="column is-12-tablet is-4-desktop">
+            <div class="control">
+                <input
+                    class="input"
+                    type="text"
+                    name="q"
+                    value="{{ search_query }}"
+                    placeholder="Buscar por nome, SKU, EAN ou categoria..."
+                >
+            </div>
+        </div>
+
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="control">
+                <div class="select is-fullwidth">
+                    <select name="category" aria-label="Filtrar por categoria">
+                        <option value="" {% if not category_filter %}selected{% endif %}>Todas as categorias</option>
+                        {% for cat in categories %}
+                            <option value="{{ cat.pk }}" {% if category_filter == cat.pk|stringformat:"s" %}selected{% endif %}>{{ cat.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="column is-6-tablet is-2-desktop">
+            <div class="control">
+                <div class="select is-fullwidth">
+                    <select name="tracking" aria-label="Filtrar por rastreabilidade">
+                        <option value="" {% if not tracking_filter %}selected{% endif %}>Rastreabilidade</option>
+                        <option value="batch" {% if tracking_filter == 'batch' %}selected{% endif %}>Com lote</option>
+                        <option value="expiration" {% if tracking_filter == 'expiration' %}selected{% endif %}>Com validade</option>
+                        <option value="any" {% if tracking_filter == 'any' %}selected{% endif %}>Lote ou validade</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="column is-6-tablet is-2-desktop">
+            <div class="control">
+                <div class="select is-fullwidth">
+                    <select name="status" aria-label="Filtrar por status">
+                        <option value="" {% if not status_filter %}selected{% endif %}>Status</option>
+                        <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Ativos</option>
+                        <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inativos</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="column is-6-tablet is-1-desktop">
+            <div class="buttons is-right">
+                <button type="submit" class="button is-link is-light is-fullwidth">Filtrar</button>
+            </div>
+        </div>
+
+        {% if search_query or category_filter or tracking_filter or status_filter %}
+            <div class="column is-12 pt-0">
+                <a href="{% url 'materials:list' %}" class="is-size-7 has-text-grey">
+                    Limpar filtros aplicados
+                </a>
+            </div>
+        {% endif %}
+    </form>
+</div>
+
+<div class="box">
+    {% if materials %}
+        <div class="table-container">
+            <table class="table is-fullwidth is-hoverable">
+                <thead>
+                    <tr>
+                        <th style="width: 64px;"></th>
+                        {% sort_th 'name' 'Material' %}
+                        {% sort_th 'category' 'Categoria' %}
+                        {% sort_th 'unit' 'Unidade' %}
+                        {% sort_th 'average_cost' 'Custo Médio' 'has-text-right' %}
+                        {% sort_th 'tracking' 'Rastreabilidade' %}
+                        {% sort_th 'status' 'Status' %}
+                        <th class="has-text-right">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for material in materials %}
+                        <tr>
+                            <td class="is-vcentered">
+                                <a href="{% url 'materials:detail' material.pk %}">
+                                    {% if material.image %}
+                                        <img src="{{ material.image.url }}" alt="{{ material.name }}" class="material-thumb">
+                                    {% else %}
+                                        <div class="material-thumb-placeholder">Sem foto</div>
+                                    {% endif %}
+                                </a>
+                            </td>
+                            <td class="is-vcentered">
+                                <a href="{% url 'materials:detail' material.pk %}" class="has-text-weight-medium has-text-dark">
+                                    {{ material.name }}
+                                </a>
+                                <div class="is-size-7 has-text-grey">
+                                    {% if material.sku %}SKU: {{ material.sku }}{% endif %}
+                                    {% if material.sku and material.barcode %} · {% endif %}
+                                    {% if material.barcode %}EAN: {{ material.barcode }}{% endif %}
+                                </div>
+                            </td>
+                            <td class="is-vcentered">
+                                <span class="tag is-light">{{ material.category.name }}</span>
+                            </td>
+                            <td class="is-vcentered">
+                                <span class="is-size-7">{{ material.unit }}</span>
+                            </td>
+                            <td class="has-text-right is-vcentered is-size-7 has-text-weight-medium">
+                                R$ {{ material.average_cost|floatformat:2 }}
+                            </td>
+                            <td class="is-vcentered">
+                                {% if material.track_batch or material.track_expiration %}
+                                    <div class="tags mb-0">
+                                        {% if material.track_batch %}
+                                            <span class="tag is-info is-light">Lote</span>
+                                        {% endif %}
+                                        {% if material.track_expiration %}
+                                            <span class="tag is-warning is-light">Validade</span>
+                                        {% endif %}
+                                    </div>
+                                {% else %}
+                                    <span class="is-size-7 has-text-grey-light">Padrão</span>
+                                {% endif %}
+                            </td>
+                            <td class="is-vcentered">
+                                {% if material.is_active %}
+                                    <span class="tag is-success is-light">Ativo</span>
+                                {% else %}
+                                    <span class="tag is-light">Inativo</span>
+                                {% endif %}
+                            </td>
+                            <td class="has-text-right is-vcentered">
+                                <div class="buttons is-right are-small">
+                                    <a href="{% url 'materials:detail' material.pk %}" class="button is-light">
+                                        Ver
+                                    </a>
+                                    {% if perms.materials.change_material %}
+                                        <a href="{% url 'materials:update' material.pk %}" class="button is-light">
+                                            Editar
+                                        </a>
+                                    {% endif %}
+                                    {% if perms.materials.delete_material %}
+                                        <a href="{% url 'materials:delete' material.pk %}" class="button is-danger is-light">
+                                            Excluir
+                                        </a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% include 'partials/pagination.html' %}
+    {% else %}
+        <div class="has-text-centered py-6">
+            <p class="title is-5 has-text-grey mb-2">Nenhum material encontrado</p>
+            <p class="is-size-6 has-text-grey-light mb-4">
+                {% if search_query or category_filter or tracking_filter or status_filter %}
+                    Tente ajustar os filtros da busca.
+                {% else %}
+                    Cadastre seu primeiro material (alimento, escritório, medicamento ou qualquer outro item).
+                {% endif %}
+            </p>
+            {% if not search_query and not category_filter and not tracking_filter and not status_filter and perms.materials.add_material %}
+                <a href="{% url 'materials:create' %}" class="button is-link is-light">
+                    Cadastrar material
+                </a>
+            {% endif %}
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

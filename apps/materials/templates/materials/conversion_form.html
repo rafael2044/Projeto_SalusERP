@@ -1,0 +1,98 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if object %}Editar Embalagem{% else %}Nova Embalagem{% endif %} · {{ material.name }}{% endblock %}
+
+{% block content %}
+<div class="columns is-centered">
+    <div class="column is-12-tablet is-7-desktop">
+        <div class="level mb-5">
+            <div class="level-left">
+                <div>
+                    <h1 class="title is-3 mb-1">
+                        {% if object %}Editar Embalagem / Conversão{% else %}Nova Embalagem / Conversão{% endif %}
+                    </h1>
+                    <p class="subtitle is-6 has-text-grey">
+                        Material: <strong>{{ material.name }}</strong> · Unidade base (dispensação): <strong>{{ material.get_unit_display }}</strong>
+                    </p>
+                </div>
+            </div>
+            <div class="level-right">
+                <a href="{% url 'materials:detail' material.pk %}" class="button is-light">Voltar</a>
+            </div>
+        </div>
+
+        <div class="box">
+            <form method="post" novalidate>
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+                    <div class="notification is-danger is-light is-size-7 mb-4">
+                        {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+                    </div>
+                {% endif %}
+
+                <div class="columns is-multiline">
+                    <div class="column is-12-mobile is-6-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.unit.id_for_label }}">
+                                {{ form.unit.label }} <span class="has-text-danger">*</span>
+                            </label>
+                            <div class="control">
+                                <div class="select is-fullwidth">
+                                    {{ form.unit }}
+                                </div>
+                            </div>
+                            {% for error in form.unit.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-mobile is-6-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.conversion_factor.id_for_label }}">
+                                {{ form.conversion_factor.label }} (em {{ material.unit }}) <span class="has-text-danger">*</span>
+                            </label>
+                            <div class="control">{{ form.conversion_factor }}</div>
+                            <p class="help">Quantos <strong>{{ material.unit }}</strong> vêm dentro de 1 unidade desta embalagem.</p>
+                            {% for error in form.conversion_factor.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.description.id_for_label }}">
+                                {{ form.description.label }}
+                            </label>
+                            <div class="control">{{ form.description }}</div>
+                            {% if form.description.help_text %}
+                                <p class="help">{{ form.description.help_text }}</p>
+                            {% endif %}
+                            {% for error in form.description.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12">
+                        <div class="field">
+                            <label class="checkbox mr-5">
+                                {{ form.is_default }}
+                                <span class="ml-1">Usar como padrão nas entradas</span>
+                            </label>
+                            <label class="checkbox">
+                                {{ form.is_active }}
+                                <span class="ml-1">Embalagem ativa</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <hr>
+                <div class="buttons is-right">
+                    <a href="{% url 'materials:detail' material.pk %}" class="button is-light">Cancelar</a>
+                    <button type="submit" class="button is-link">
+                        {% if object %}Salvar alterações{% else %}Cadastrar embalagem{% endif %}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

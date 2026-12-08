@@ -1,0 +1,149 @@
+{% extends 'base.html' %}
+
+{% block title %}Devolução da Saída #{{ source_movement.pk }} · SalusERP{% endblock %}
+
+{% block content %}
+<div class="columns is-centered">
+    <div class="column is-12-tablet is-10-desktop">
+        <div class="level mb-5">
+            <div class="level-left">
+                <div>
+                    <h1 class="title is-3 mb-1">Devolução da Saída #{{ source_movement.pk }}</h1>
+                    <p class="subtitle is-6 has-text-grey">
+                        {{ source_movement.get_exit_type_display|default:"Saída" }}
+                        · Origem: <strong>{{ source_movement.source_warehouse.name }}</strong>
+                        {% if source_movement.collaborator %} · Colaborador: <strong>{{ source_movement.collaborator.get_full_name|default:source_movement.collaborator.username }}</strong>{% endif %}
+                        {% if source_movement.supplier %} · Empresa: <strong>{{ source_movement.supplier.name }}</strong>{% endif %}
+                        {% if source_movement.cost_center %} · Setor: <strong>{{ source_movement.cost_center.name }}</strong>{% endif %}
+                    </p>
+                </div>
+            </div>
+            <div class="level-right">
+                <a href="{% url 'inventory:movement_detail' source_movement.pk %}" class="button is-light">Voltar</a>
+            </div>
+        </div>
+
+        <form method="post" novalidate
+              data-confirm-title="Confirmar Devolução da Saída"
+              data-confirm-message="Deseja confirmar a devolução dos itens selecionados ao estoque?"
+              data-confirm-button="Sim, confirmar devolução"
+              data-confirm-btn-class="is-link">
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+                <div class="notification is-danger is-light is-size-7 mb-4">
+                    {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+                </div>
+            {% endif %}
+
+            <div class="box p-5 mb-5">
+                <h2 class="title is-5 mb-4">Dados do Retorno</h2>
+                <div class="columns is-multiline">
+                    <div class="column is-12-mobile is-6-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.destination_warehouse.id_for_label }}">
+                                {{ form.destination_warehouse.label }} <span class="has-text-danger">*</span>
+                            </label>
+                            <div class="control">
+                                <div class="select is-fullwidth">
+                                    {{ form.destination_warehouse }}
+                                </div>
+                            </div>
+                            {% for error in form.destination_warehouse.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-mobile is-6-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.document_number.id_for_label }}">
+                                {{ form.document_number.label }}
+                            </label>
+                            <div class="control">{{ form.document_number }}</div>
+                        </div>
+                    </div>
+
+                    <div class="column is-12">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.notes.id_for_label }}">
+                                {{ form.notes.label }}
+                            </label>
+                            <div class="control">{{ form.notes }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="box p-5">
+                <h2 class="title is-5 mb-2">Itens da Saída Original</h2>
+                <p class="is-size-7 has-text-grey mb-4">
+                    Informe a quantidade devolvida de cada item (respeitando o saldo pendente). O retorno preserva o custo unitário da saída original no cálculo do CMP.
+                </p>
+
+                <div class="table-container">
+                    <table class="table is-fullwidth is-hoverable">
+                        <thead>
+                            <tr>
+                                <th>Material / Lote</th>
+                                <th class="has-text-right">Custo Orig.</th>
+                                <th class="has-text-right">Qtd. Saída</th>
+                                <th class="has-text-right">Já Devolvida</th>
+                                <th class="has-text-right">Pendente</th>
+                                <th class="has-text-right" style="width: 170px;">Devolver Agora</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in rows %}
+                                <tr>
+                                    <td class="is-vcentered">
+                                        <p class="has-text-weight-medium">{{ row.item.material.name }}</p>
+                                        <p class="is-size-7 has-text-grey">
+                                            {% if row.item.batch_number %}Lote: {{ row.item.batch_number }}{% endif %}
+                                            {% if row.item.batch_number and row.item.expiration_date %} · {% endif %}
+                                            {% if row.item.expiration_date %}Val.: {{ row.item.expiration_date|date:"d/m/Y" }}{% endif %}
+                                        </p>
+                                    </td>
+                                    <td class="has-text-right is-vcentered is-size-7">
+                                        R$ {{ row.item.unit_cost|floatformat:2 }}
+                                    </td>
+                                    <td class="has-text-right is-vcentered">
+                                        {{ row.item.quantity|floatformat:"-3" }}
+                                        <span class="is-size-7 has-text-grey">{{ row.item.material.unit }}</span>
+                                    </td>
+                                    <td class="has-text-right is-vcentered is-size-7 has-text-grey">
+                                        {{ row.already_returned_display }} {{ row.item.material.unit }}
+                                    </td>
+                                    <td class="has-text-right is-vcentered has-text-weight-semibold">
+                                        {{ row.remaining_display }}
+                                        <span class="is-size-7 has-text-grey has-text-weight-normal">{{ row.item.material.unit }}</span>
+                                    </td>
+                                    <td class="has-text-right is-vcentered">
+                                        {% if row.remaining > 0 %}
+                                            <input
+                                                class="input is-small has-text-right"
+                                                type="number"
+                                                step="any"
+                                                min="0"
+                                                max="{{ row.remaining }}"
+                                                name="return_{{ row.item.pk }}"
+                                                value="{{ row.qty_val }}"
+                                            >
+                                        {% else %}
+                                            <span class="tag is-success is-light">Devolvido</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <hr>
+                <div class="buttons is-right">
+                    <a href="{% url 'inventory:movement_detail' source_movement.pk %}" class="button is-light">Cancelar</a>
+                    <button type="submit" class="button is-info">Confirmar devolução</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

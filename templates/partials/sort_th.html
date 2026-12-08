@@ -1,0 +1,6 @@
+<th{% if css_class %} class="{{ css_class }}"{% endif %}>
+    <a href="{{ url }}" class="sort-header-link{% if is_active %} is-active{% endif %}">
+        <span>{{ label }}</span>
+        <span class="sort-indicator">{% if is_active %}{% if direction == 'asc' %}↑{% else %}↓{% endif %}{% else %}↕{% endif %}</span>
+    </a>
+</th>

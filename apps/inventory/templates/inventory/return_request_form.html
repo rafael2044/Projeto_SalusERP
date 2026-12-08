@@ -1,0 +1,168 @@
+{% extends 'base.html' %}
+
+{% block title %}Devolução do Pedido #{{ material_request.pk }} · SalusERP{% endblock %}
+
+{% block content %}
+<div class="columns is-centered">
+    <div class="column is-12-tablet is-10-desktop">
+        <div class="level mb-5">
+            <div class="level-left">
+                <div>
+                    <h1 class="title is-3 mb-1">Devolução · Pedido #{{ material_request.pk }}</h1>
+                    <p class="subtitle is-6 has-text-grey">
+                        Setor: <strong>{{ material_request.cost_center.name }}</strong> ·
+                        Almoxarifado de destino: <strong>{{ material_request.warehouse.name }}</strong>
+                    </p>
+                </div>
+            </div>
+            <div class="level-right">
+                <a href="{% url 'inventory:request_detail' material_request.pk %}" class="button is-light">
+                    Voltar ao pedido
+                </a>
+            </div>
+        </div>
+
+        <form method="post" novalidate
+              data-confirm-title="Confirmar Devolução do Pedido"
+              data-confirm-message="Deseja confirmar a devolução dos materiais deste pedido ao almoxarifado?"
+              data-confirm-button="Sim, confirmar devolução"
+              data-confirm-btn-class="is-link">
+            {% csrf_token %}
+            <input type="hidden" name="source_request_id" value="{{ material_request.pk }}">
+
+            {% if form.non_field_errors %}
+                <div class="notification is-danger is-light is-size-7 mb-4">
+                    {% for error in form.non_field_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <div class="box p-5 mb-5">
+                <h2 class="title is-5 mb-2">Materiais Liberados no Pedido</h2>
+                <p class="is-size-7 has-text-grey mb-4">
+                    Informe a quantidade devolvida apenas para os materiais que estão retornando ao almoxarifado (mantenha <strong>0</strong> nos demais).
+                    Lote e validade são herdados automaticamente do atendimento.
+                </p>
+
+                <div class="table-container">
+                    <table class="table is-fullwidth is-hoverable">
+                        <thead>
+                            <tr>
+                                <th>Material</th>
+                                <th>Lote / Validade</th>
+                                <th class="has-text-right">Liberado</th>
+                                <th class="has-text-right">Já Devolvido</th>
+                                <th class="has-text-right">Máx. Devolvível</th>
+                                <th style="width: 170px;" class="has-text-right">Qtd. a Devolver</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in rows %}
+                                <tr>
+                                    <td class="is-vcentered">
+                                        <p class="has-text-weight-medium">{{ row.item.material.name }}</p>
+                                        {% if row.item.material.sku %}
+                                            <p class="is-size-7 has-text-grey">SKU: {{ row.item.material.sku }}</p>
+                                        {% endif %}
+                                    </td>
+                                    <td class="is-vcentered">
+                                        {% if row.item.batch_number or row.item.expiration_date %}
+                                            <div class="tags mb-0">
+                                                {% if row.item.batch_number %}
+                                                    <span class="tag is-info is-light">{{ row.item.batch_number }}</span>
+                                                {% endif %}
+                                                {% if row.item.expiration_date %}
+                                                    <span class="tag is-warning is-light">{{ row.item.expiration_date|date:"d/m/Y" }}</span>
+                                                {% endif %}
+                                            </div>
+                                        {% else %}
+                                            <span class="has-text-grey-light">—</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="has-text-right is-vcentered">
+                                        {{ row.fulfilled_display }}
+                                        <span class="is-size-7 has-text-grey">{{ row.item.material.unit }}</span>
+                                    </td>
+                                    <td class="has-text-right is-vcentered has-text-grey">
+                                        {{ row.already_returned_display }}
+                                        <span class="is-size-7">{{ row.item.material.unit }}</span>
+                                    </td>
+                                    <td class="has-text-right is-vcentered has-text-weight-semibold">
+                                        {{ row.remaining_display }}
+                                        <span class="is-size-7 has-text-grey has-text-weight-normal">{{ row.item.material.unit }}</span>
+                                    </td>
+                                    <td class="is-vcentered">
+                                        {% if row.remaining > 0 %}
+                                            <input
+                                                class="input is-small has-text-right"
+                                                type="number"
+                                                step="any"
+                                                min="0"
+                                                max="{{ row.remaining }}"
+                                                name="return_{{ row.item.pk }}"
+                                                value="{{ row.qty_val }}"
+                                                aria-label="Quantidade a devolver de {{ row.item.material.name }}"
+                                            >
+                                        {% else %}
+                                            <input type="hidden" name="return_{{ row.item.pk }}" value="0">
+                                            <span class="tag is-light is-pulled-right">Totalmente devolvido</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="box p-5">
+                <h2 class="title is-5 mb-4">Informações da Devolução</h2>
+                <div class="columns is-multiline">
+                    <div class="column is-12-mobile is-6-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.recipient.id_for_label }}">
+                                {{ form.recipient.label }}
+                            </label>
+                            <div class="control">{{ form.recipient }}</div>
+                            {% for error in form.recipient.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-mobile is-6-tablet">
+                        <div class="field">
+                            <label class="label is-small">Referência</label>
+                            <div class="control">
+                                <input class="input is-static has-text-grey" type="text" value="DEV-PED-{{ material_request.pk }}" readonly>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="column is-12">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.notes.id_for_label }}">
+                                {{ form.notes.label }}
+                            </label>
+                            <div class="control">{{ form.notes }}</div>
+                            {% for error in form.notes.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <hr>
+
+                <div class="buttons is-right">
+                    <a href="{% url 'inventory:request_detail' material_request.pk %}" class="button is-light">Cancelar</a>
+                    <button type="submit" class="button is-info">
+                        Confirmar devolução
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

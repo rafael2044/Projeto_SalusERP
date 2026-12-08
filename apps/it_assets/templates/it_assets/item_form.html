@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if it_item %}Editar Material de T.I.{% else %}Cadastrar Material de T.I.{% endif %} · SalusERP{% endblock %}
+
+{% block content %}
+<div class="columns is-centered">
+    <div class="column is-12-tablet is-9-desktop">
+        <div class="level mb-5">
+            <div class="level-left">
+                <div>
+                    <h1 class="title is-3 mb-1">{% if it_item %}Editar Material de T.I.{% else %}Cadastro Complementar de T.I.{% endif %}</h1>
+                    <p class="subtitle is-6 has-text-grey">
+                        Material vinculado: <strong>{{ material }}</strong> ({{ material.category.name }} · {{ material.unit }})
+                    </p>
+                </div>
+            </div>
+            <div class="level-right">
+                <a href="{% url 'it_assets:item_list' %}" class="button is-light">Voltar</a>
+            </div>
+        </div>
+
+        <div class="box p-5">
+            <form method="post" novalidate>
+                {% csrf_token %}
+                <div class="columns is-multiline">
+                    <div class="column is-12-tablet is-4-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.item_type.id_for_label }}">{{ form.item_type.label }} <span class="has-text-danger">*</span></label>
+                            <div class="control"><div class="select is-fullwidth">{{ form.item_type }}</div></div>
+                            {% if perms.it_assets.add_ititemtype %}
+                                <p class="help has-text-grey">
+                                    Não encontrou?
+                                    <a href="#" data-quick-modal="qm-it-type" data-target-select="{{ form.item_type.id_for_label }}">+ Cadastrar tipo de T.I.</a>
+                                </p>
+                            {% endif %}
+                            {% for error in form.item_type.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+                    <div class="column is-12-tablet is-4-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.brand.id_for_label }}">{{ form.brand.label }}</label>
+                            <div class="control">{{ form.brand }}</div>
+                        </div>
+                    </div>
+                    <div class="column is-12-tablet is-4-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.model_name.id_for_label }}">{{ form.model_name.label }}</label>
+                            <div class="control">{{ form.model_name }}</div>
+                        </div>
+                    </div>
+                    <div class="column is-12-tablet is-4-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.part_number.id_for_label }}">{{ form.part_number.label }}</label>
+                            <div class="control">{{ form.part_number }}</div>
+                        </div>
+                    </div>
+                    <div class="column is-6-tablet is-4-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.voltage.id_for_label }}">{{ form.voltage.label }}</label>
+                            <div class="control"><div class="select is-fullwidth">{{ form.voltage }}</div></div>
+                        </div>
+                    </div>
+                    <div class="column is-6-tablet is-4-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.warranty_months.id_for_label }}">{{ form.warranty_months.label }}</label>
+                            <div class="control">{{ form.warranty_months }}</div>
+                        </div>
+                    </div>
+                    <div class="column is-12">
+                        <label class="checkbox">
+                            {{ form.requires_serial }}
+                            <span class="ml-1 has-text-weight-medium">Controlar unidades individuais por Nº de Série / Patrimônio</span>
+                        </label>
+                        {% if form.requires_serial.help_text %}<p class="help">{{ form.requires_serial.help_text }}</p>{% endif %}
+                    </div>
+                    <div class="column is-12-tablet is-6-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.technical_specs.id_for_label }}">{{ form.technical_specs.label }}</label>
+                            <div class="control">{{ form.technical_specs }}</div>
+                        </div>
+                    </div>
+                    <div class="column is-12-tablet is-6-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.notes.id_for_label }}">{{ form.notes.label }}</label>
+                            <div class="control">{{ form.notes }}</div>
+                        </div>
+                    </div>
+                </div>
+                <hr>
+                <div class="buttons is-right">
+                    <a href="{% url 'it_assets:item_list' %}" class="button is-light">Cancelar</a>
+                    <button type="submit" class="button is-link">{% if it_item %}Salvar alterações{% else %}Salvar cadastro de T.I.{% endif %}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% if perms.it_assets.add_ititemtype %}
+    {% url 'it_assets:type_quick_create' as it_type_url %}
+    {% include 'partials/quick_modals/simple_name_modal.html' with modal_id='qm-it-type' modal_title='Cadastro Rápido de Tipo de Item de T.I.' create_url=it_type_url name_placeholder='Ex.: Notebook, Monitor, Switch, Periférico...' save_label='Cadastrar tipo' %}
+{% endif %}
+{% endblock %}

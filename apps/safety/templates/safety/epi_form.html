@@ -1,0 +1,101 @@
+{% extends 'base.html' %}
+
+{% block title %}{% if epi %}Editar EPI{% else %}Cadastrar EPI{% endif %} · SalusERP{% endblock %}
+
+{% block content %}
+<div class="columns is-centered">
+    <div class="column is-12-tablet is-9-desktop">
+        <div class="level mb-5">
+            <div class="level-left">
+                <div>
+                    <h1 class="title is-3 mb-1">{% if epi %}Editar Cadastro de EPI{% else %}Cadastro Complementar de EPI{% endif %}</h1>
+                    <p class="subtitle is-6 has-text-grey">
+                        Material vinculado: <strong>{{ material }}</strong> ({{ material.category.name }} · {{ material.unit }})
+                    </p>
+                </div>
+            </div>
+            <div class="level-right">
+                <a href="{% url 'safety:epi_list' %}" class="button is-light">Voltar</a>
+            </div>
+        </div>
+
+        <div class="box p-5">
+            <form method="post" novalidate>
+                {% csrf_token %}
+                <div class="columns is-multiline">
+                    <div class="column is-12-tablet is-4-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.ca_number.id_for_label }}">{{ form.ca_number.label }} <span class="has-text-danger">*</span></label>
+                            <div class="control">{{ form.ca_number }}</div>
+                            {% for error in form.ca_number.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+                    <div class="column is-12-tablet is-4-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.ca_expiration_date.id_for_label }}">{{ form.ca_expiration_date.label }}</label>
+                            <div class="control">{{ form.ca_expiration_date }}</div>
+                            {% for error in form.ca_expiration_date.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+                    <div class="column is-12-tablet is-4-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.epi_type.id_for_label }}">{{ form.epi_type.label }} <span class="has-text-danger">*</span></label>
+                            <div class="control"><div class="select is-fullwidth">{{ form.epi_type }}</div></div>
+                            {% if perms.safety.add_epitype %}
+                                <p class="help has-text-grey">
+                                    Não encontrou?
+                                    <a href="#" data-quick-modal="qm-epi-type" data-target-select="{{ form.epi_type.id_for_label }}">+ Cadastrar tipo de EPI</a>
+                                </p>
+                            {% endif %}
+                            {% for error in form.epi_type.errors %}<p class="help is-danger">{{ error }}</p>{% endfor %}
+                        </div>
+                    </div>
+                    <div class="column is-12-tablet is-4-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.manufacturer.id_for_label }}">{{ form.manufacturer.label }}</label>
+                            <div class="control">{{ form.manufacturer }}</div>
+                        </div>
+                    </div>
+                    <div class="column is-6-tablet is-4-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.size.id_for_label }}">{{ form.size.label }}</label>
+                            <div class="control">{{ form.size }}</div>
+                        </div>
+                    </div>
+                    <div class="column is-6-tablet is-4-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.shelf_life_days.id_for_label }}">{{ form.shelf_life_days.label }}</label>
+                            <div class="control">{{ form.shelf_life_days }}</div>
+                        </div>
+                    </div>
+                    <div class="column is-12-tablet is-8-desktop">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.risk_type.id_for_label }}">{{ form.risk_type.label }}</label>
+                            <div class="control">{{ form.risk_type }}</div>
+                        </div>
+                    </div>
+                    <div class="column is-12-tablet is-4-desktop is-flex is-align-items-center">
+                        <label class="checkbox mt-3">{{ form.is_reusable }} <span class="ml-1">EPI reutilizável</span></label>
+                    </div>
+                    <div class="column is-12">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.usage_instructions.id_for_label }}">{{ form.usage_instructions.label }}</label>
+                            <div class="control">{{ form.usage_instructions }}</div>
+                        </div>
+                    </div>
+                </div>
+                <hr>
+                <div class="buttons is-right">
+                    <a href="{% url 'safety:epi_list' %}" class="button is-light">Cancelar</a>
+                    <button type="submit" class="button is-link">{% if epi %}Salvar alterações{% else %}Salvar EPI{% endif %}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% if perms.safety.add_epitype %}
+    {% url 'safety:type_quick_create' as epi_type_url %}
+    {% include 'partials/quick_modals/simple_name_modal.html' with modal_id='qm-epi-type' modal_title='Cadastro Rápido de Tipo de EPI' create_url=epi_type_url name_placeholder='Ex.: Proteção Auditiva, Luvas, Calçados...' save_label='Cadastrar tipo' %}
+{% endif %}
+{% endblock %}

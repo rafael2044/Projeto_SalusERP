@@ -1,0 +1,10 @@
+{% if messages %}
+    <div class="mb-5">
+        {% for message in messages %}
+            <div class="notification {{ message.tags|default:'is-info is-light' }} mb-3">
+                <button class="delete" aria-label="Fechar"></button>
+                {{ message }}
+            </div>
+        {% endfor %}
+    </div>
+{% endif %}

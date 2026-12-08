@@ -1,0 +1,180 @@
+{% extends 'base.html' %}
+{% load pagination_tags %}
+
+{% block title %}Pedidos / Requisições · SalusERP{% endblock %}
+
+{% block content %}
+<div class="level mb-5">
+    <div class="level-left">
+        <div>
+            <h1 class="title is-3 mb-1">Pedidos de Material</h1>
+            <p class="subtitle is-6 has-text-grey">
+                Solicite materiais para um setor/centro de custo e acompanhe o atendimento pelo almoxarifado.
+            </p>
+        </div>
+    </div>
+    <div class="level-right">
+        <div class="buttons">
+            {% if perms.core.access_atendimento_pedidos_page %}
+                <a href="{% url 'inventory:fulfillment_list' %}" class="button is-light">
+                    Fila de atendimento
+                </a>
+            {% endif %}
+            <a href="{% url 'inventory:request_create' %}" class="button is-link">
+                + Novo pedido
+            </a>
+        </div>
+    </div>
+</div>
+
+<div class="box mb-5">
+    <form method="get" class="columns is-multiline is-vcentered is-variable is-2">
+        <div class="column is-12-tablet is-3-desktop">
+            <div class="control">
+                <input
+                    class="input"
+                    type="text"
+                    name="q"
+                    value="{{ search_query }}"
+                    placeholder="Material, setor, obs..."
+                >
+            </div>
+        </div>
+        <div class="column is-6-tablet is-2-desktop">
+            <div class="control">
+                <div class="select is-fullwidth">
+                    <select name="request_type" aria-label="Filtrar por tipo">
+                        <option value="" {% if not request_type_filter %}selected{% endif %}>Todos os tipos</option>
+                        {% for value, label in type_choices %}
+                            <option value="{{ value }}" {% if request_type_filter == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="column is-6-tablet is-2-desktop">
+            <div class="control">
+                <div class="select is-fullwidth">
+                    <select name="status" aria-label="Filtrar por status">
+                        <option value="" {% if not status_filter %}selected{% endif %}>Todos status</option>
+                        {% for value, label in status_choices %}
+                            <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="column is-6-tablet is-3-desktop">
+            <div class="control">
+                <div class="select is-fullwidth">
+                    <select name="cost_center" aria-label="Filtrar por setor">
+                        <option value="" {% if not cost_center_filter %}selected{% endif %}>Todos os setores</option>
+                        {% for cc in cost_centers %}
+                            <option value="{{ cc.pk }}" {% if cost_center_filter == cc.pk|stringformat:"s" %}selected{% endif %}>{{ cc.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="column is-6-tablet is-2-desktop">
+            <div class="control">
+                <div class="select is-fullwidth">
+                    <select name="warehouse" aria-label="Filtrar por almoxarifado">
+                        <option value="" {% if not warehouse_filter %}selected{% endif %}>Almoxarifado</option>
+                        {% for w in warehouses %}
+                            <option value="{{ w.pk }}" {% if warehouse_filter == w.pk|stringformat:"s" %}selected{% endif %}>{{ w.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="column is-6-tablet is-2-desktop">
+            <button type="submit" class="button is-link is-light is-fullwidth">Filtrar</button>
+        </div>
+        {% if search_query or status_filter or cost_center_filter or warehouse_filter %}
+            <div class="column is-12 pt-0">
+                <a href="{% url 'inventory:request_list' %}" class="is-size-7 has-text-grey">Limpar filtros aplicados</a>
+            </div>
+        {% endif %}
+    </form>
+</div>
+
+<div class="box">
+    {% if material_requests %}
+        <div class="table-container">
+            <table class="table is-fullwidth is-hoverable">
+                <thead>
+                    <tr>
+                        {% sort_th 'date' 'Pedido / Data' %}
+                        {% sort_th 'warehouse' 'Setor / Almoxarifado' %}
+                        <th>Itens</th>
+                        {% sort_th 'status' 'Status' %}
+                        <th class="has-text-right">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for req in material_requests %}
+                        <tr>
+                            <td class="is-vcentered is-size-7">
+                                <p class="has-text-weight-semibold has-text-dark">
+                                    Pedido #{{ req.pk }}
+                                    {% if req.is_transfer_request %}
+                                        <span class="tag is-link is-light is-small ml-1">Entre Almoxarifados</span>
+                                    {% endif %}
+                                </p>
+                                <p class="has-text-grey">{{ req.created_at|date:"d/m/Y H:i" }} · {{ req.requested_by.username }}</p>
+                            </td>
+                            <td class="is-vcentered is-size-7">
+                                {% if req.is_transfer_request %}
+                                    <p><span class="has-text-grey">Origem:</span> {{ req.warehouse.name }}</p>
+                                    <p><span class="has-text-grey">Destino:</span> <strong>{{ req.destination_warehouse.name }}</strong></p>
+                                {% else %}
+                                    <p><span class="has-text-grey">Setor:</span> <strong>{{ req.cost_center.name }}</strong></p>
+                                    <p><span class="has-text-grey">Almox.:</span> {{ req.warehouse.name }}</p>
+                                {% endif %}
+                            </td>
+                            <td class="is-vcentered is-size-7">
+                                {% with items=req.items.all %}
+                                    {% for item in items|slice:":2" %}
+                                        <p>{{ item.material.name }} <span class="has-text-grey">({{ item.requested_quantity|floatformat:"-3" }} {{ item.material.unit }})</span></p>
+                                    {% endfor %}
+                                    {% if items|length > 2 %}
+                                        <p class="has-text-link">+ {{ items|length|add:"-2" }} outro(s)</p>
+                                    {% endif %}
+                                {% endwith %}
+                            </td>
+                            <td class="is-vcentered">
+                                {% if req.status == 'PENDING' %}
+                                    <span class="tag is-warning is-light">Pendente</span>
+                                {% elif req.status == 'FULFILLED' %}
+                                    <span class="tag is-success is-light">Atendido</span>
+                                {% elif req.status == 'PARTIALLY_FULFILLED' %}
+                                    <span class="tag is-info is-light">Atendido Parcialmente</span>
+                                {% else %}
+                                    <span class="tag is-danger is-light">Cancelado</span>
+                                {% endif %}
+                            </td>
+                            <td class="has-text-right is-vcentered">
+                                <a href="{% url 'inventory:request_detail' req.pk %}" class="button is-light is-small">
+                                    Detalhes
+                                </a>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% include 'partials/pagination.html' %}
+    {% else %}
+        <div class="has-text-centered py-6">
+            <p class="title is-5 has-text-grey mb-2">Nenhum pedido encontrado</p>
+            <p class="is-size-6 has-text-grey-light mb-4">
+                Crie um novo pedido de material para um almoxarifado.
+            </p>
+            <a href="{% url 'inventory:request_create' %}" class="button is-link is-light">
+                Criar primeiro pedido
+            </a>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

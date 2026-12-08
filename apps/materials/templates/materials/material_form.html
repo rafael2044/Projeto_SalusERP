@@ -1,0 +1,402 @@
+{% extends 'base.html' %}
+
+{% block title %}
+    {% if object %}Editar Material{% else %}Novo Material{% endif %} · SalusERP
+{% endblock %}
+
+{% block content %}
+<div class="columns is-centered">
+    <div class="column is-12-tablet is-9-desktop">
+        <div class="level mb-5">
+            <div class="level-left">
+                <div>
+                    <h1 class="title is-3 mb-1">
+                        {% if object %}Editar material{% else %}Novo material{% endif %}
+                    </h1>
+                    <p class="subtitle is-6 has-text-grey">
+                        {% if object %}
+                            Atualize as informações de {{ object.name }}.
+                        {% else %}
+                            Cadastre qualquer tipo de item; a rastreabilidade de lote e validade é definida pela categoria.
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+            <div class="level-right">
+                <a href="{% url 'materials:list' %}" class="button is-light">
+                    Voltar
+                </a>
+            </div>
+        </div>
+
+        <div class="box p-5">
+            {% if form.non_field_errors %}
+                <div class="notification is-danger is-light is-size-7 mb-4">
+                    {% for error in form.non_field_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <form method="post" enctype="multipart/form-data" novalidate>
+                {% csrf_token %}
+
+                <div class="columns is-multiline">
+                    <div class="column is-12-mobile is-8-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.name.id_for_label }}">
+                                {{ form.name.label }} <span class="has-text-danger">*</span>
+                            </label>
+                            <div class="control">
+                                {{ form.name }}
+                            </div>
+                            {% for error in form.name.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-mobile is-4-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.sku.id_for_label }}">
+                                {{ form.sku.label }}
+                            </label>
+                            <div class="control">
+                                {{ form.sku }}
+                            </div>
+                            {% for error in form.sku.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-mobile is-4-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.category.id_for_label }}">
+                                {{ form.category.label }} <span class="has-text-danger">*</span>
+                            </label>
+                            <div class="control">
+                                <div class="select is-fullwidth">
+                                    {{ form.category }}
+                                </div>
+                            </div>
+                            {% if perms.materials.add_category %}
+                                <p class="help has-text-grey">
+                                    Não encontrou?
+                                    <a href="#" data-quick-modal="qm-category" data-target-select="{{ form.category.id_for_label }}">+ Cadastrar categoria</a>
+                                </p>
+                            {% endif %}
+                            {% for error in form.category.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-mobile is-4-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.unit.id_for_label }}">
+                                {{ form.unit.label }} <span class="has-text-danger">*</span>
+                            </label>
+                            <div class="control">
+                                <div class="select is-fullwidth">
+                                    {{ form.unit }}
+                                </div>
+                            </div>
+                            {% if perms.materials.add_unitofmeasure %}
+                                <p class="help has-text-grey">
+                                    Não encontrou?
+                                    <a href="#" data-quick-modal="qm-unit" data-target-select="{{ form.unit.id_for_label }}">+ Cadastrar unidade</a>
+                                </p>
+                            {% endif %}
+                            {% for error in form.unit.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-mobile is-4-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.minimum_stock.id_for_label }}">
+                                {{ form.minimum_stock.label }}
+                            </label>
+                            <div class="control">
+                                {{ form.minimum_stock }}
+                            </div>
+                            {% for error in form.minimum_stock.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12">
+                        <div class="notification is-light py-3 px-4 mb-1" id="tracking-preview">
+                            <span class="is-size-7 has-text-grey">
+                                Selecione uma categoria para visualizar as regras de lote e validade aplicadas a este material.
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="column is-12-mobile is-6-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.barcode.id_for_label }}">
+                                {{ form.barcode.label }}
+                            </label>
+                            <div class="control">
+                                {{ form.barcode }}
+                            </div>
+                            {% for error in form.barcode.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-mobile is-6-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.image.id_for_label }}">
+                                {{ form.image.label }}
+                            </label>
+                            <div class="file has-name is-fullwidth">
+                                <label class="file-label">
+                                    <input
+                                        class="file-input"
+                                        type="file"
+                                        name="{{ form.image.html_name }}"
+                                        id="{{ form.image.id_for_label }}"
+                                        accept="image/*"
+                                    >
+                                    <span class="file-cta">
+                                        <span class="file-label">Escolher imagem</span>
+                                    </span>
+                                    <span class="file-name" id="image-file-name">
+                                        {% if object and object.image %}
+                                            {{ object.image.name }}
+                                        {% else %}
+                                            Nenhum arquivo selecionado
+                                        {% endif %}
+                                    </span>
+                                </label>
+                            </div>
+                            {% for error in form.image.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+
+                            {% if object and object.image %}
+                                <div class="mt-3">
+                                    <img src="{{ object.image.url }}" alt="{{ object.name }}" class="material-preview mb-2" id="image-preview">
+                                    <label class="checkbox is-size-7 is-block has-text-grey">
+                                        <input type="checkbox" name="{{ form.image.html_name }}-clear" id="{{ form.image.html_name }}-clear_id">
+                                        Remover imagem atual
+                                    </label>
+                                </div>
+                            {% else %}
+                                <div class="mt-3 is-hidden" id="image-preview-wrapper">
+                                    <img src="" alt="Pré-visualização" class="material-preview" id="image-preview">
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.description.id_for_label }}">
+                                {{ form.description.label }}
+                            </label>
+                            <div class="control">
+                                {{ form.description }}
+                            </div>
+                            {% for error in form.description.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12">
+                        <div class="field">
+                            <label class="checkbox is-size-6">
+                                {{ form.is_active }}
+                                <span class="ml-1">Material ativo</span>
+                            </label>
+                            {% for error in form.is_active.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <hr>
+
+                <div class="buttons is-right">
+                    <a href="{% url 'materials:list' %}" class="button is-light">Cancelar</a>
+                    <button type="submit" class="button is-link">
+                        {% if object %}Salvar alterações{% else %}Cadastrar material{% endif %}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{{ category_tracking_map|json_script:"category-tracking-data" }}
+
+{% if perms.materials.add_category %}
+<div class="modal js-quick-create-modal" id="qm-category" data-quick-create-url="{% url 'materials:category_quick_create' %}">
+    <div class="modal-background"></div>
+    <div class="modal-card">
+        <header class="modal-card-head py-4">
+            <p class="modal-card-title is-size-5">Cadastro Rápido de Categoria</p>
+            <button type="button" class="delete js-qm-close" aria-label="Fechar"></button>
+        </header>
+        <section class="modal-card-body">
+            <div class="notification is-danger is-light is-size-7 is-hidden js-qm-error"></div>
+            <div class="field">
+                <label class="label is-small">Nome da Categoria <span class="has-text-danger">*</span></label>
+                <div class="control">
+                    <input type="text" class="input" data-qm-field="name" required placeholder="Ex.: Escritório, Medicamentos, Limpeza...">
+                </div>
+            </div>
+            <div class="field">
+                <label class="label is-small">Cadastro Complementar</label>
+                <div class="control">
+                    <div class="select is-fullwidth">
+                        <select data-qm-field="extra_profile">
+                            {% for code, label in extra_profile_choices %}
+                                <option value="{{ code }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="field mt-4">
+                <label class="checkbox is-size-7 mr-4">
+                    <input type="checkbox" data-qm-field="track_batch">
+                    <span class="ml-1">Controlar Lote</span>
+                </label>
+                <label class="checkbox is-size-7">
+                    <input type="checkbox" data-qm-field="track_expiration">
+                    <span class="ml-1">Controlar Validade</span>
+                </label>
+            </div>
+        </section>
+        <footer class="modal-card-foot py-3 is-justify-content-flex-end">
+            <div class="buttons">
+                <button type="button" class="button is-light js-qm-close">Cancelar</button>
+                <button type="button" class="button is-link js-qm-save">Cadastrar categoria</button>
+            </div>
+        </footer>
+    </div>
+</div>
+{% endif %}
+
+{% if perms.materials.add_unitofmeasure %}
+<div class="modal js-quick-create-modal" id="qm-unit" data-quick-create-url="{% url 'materials:unit_quick_create' %}">
+    <div class="modal-background"></div>
+    <div class="modal-card">
+        <header class="modal-card-head py-4">
+            <p class="modal-card-title is-size-5">Cadastro Rápido de Unidade de Medida</p>
+            <button type="button" class="delete js-qm-close" aria-label="Fechar"></button>
+        </header>
+        <section class="modal-card-body">
+            <div class="notification is-danger is-light is-size-7 is-hidden js-qm-error"></div>
+            <div class="columns is-multiline">
+                <div class="column is-12-mobile is-4-tablet">
+                    <div class="field">
+                        <label class="label is-small">Sigla <span class="has-text-danger">*</span></label>
+                        <div class="control">
+                            <input type="text" class="input" data-qm-field="code" required maxlength="10" placeholder="Ex.: UN, CX, KG">
+                        </div>
+                    </div>
+                </div>
+                <div class="column is-12-mobile is-8-tablet">
+                    <div class="field">
+                        <label class="label is-small">Descrição <span class="has-text-danger">*</span></label>
+                        <div class="control">
+                            <input type="text" class="input" data-qm-field="name" required placeholder="Ex.: Unidade, Caixa, Quilograma">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <footer class="modal-card-foot py-3 is-justify-content-flex-end">
+            <div class="buttons">
+                <button type="button" class="button is-light js-qm-close">Cancelar</button>
+                <button type="button" class="button is-link js-qm-save">Cadastrar unidade</button>
+            </div>
+        </footer>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        // Preview da imagem selecionada
+        const fileInput = document.getElementById('{{ form.image.id_for_label }}');
+        const fileName = document.getElementById('image-file-name');
+        const previewImg = document.getElementById('image-preview');
+        const previewWrapper = document.getElementById('image-preview-wrapper');
+
+        if (fileInput) {
+            fileInput.addEventListener('change', () => {
+                if (fileInput.files && fileInput.files.length > 0) {
+                    const file = fileInput.files[0];
+                    if (fileName) fileName.textContent = file.name;
+                    if (previewImg) {
+                        previewImg.src = URL.createObjectURL(file);
+                        if (previewWrapper) previewWrapper.classList.remove('is-hidden');
+                    }
+                }
+            });
+        }
+
+        // Feedback dinâmico de rastreabilidade conforme a categoria selecionada
+        const categorySelect = document.getElementById('{{ form.category.id_for_label }}');
+        const trackingPreview = document.getElementById('tracking-preview');
+        const trackingDataEl = document.getElementById('category-tracking-data');
+        const trackingMap = trackingDataEl ? JSON.parse(trackingDataEl.textContent) : {};
+
+        function updateTrackingPreview() {
+            if (!categorySelect || !trackingPreview) return;
+            const rules = trackingMap[categorySelect.value];
+            if (!rules) {
+                trackingPreview.innerHTML =
+                    '<span class="is-size-7 has-text-grey">Selecione uma categoria para visualizar as regras de lote e validade aplicadas a este material.</span>';
+                return;
+            }
+            const badges = [];
+            if (rules.track_batch) {
+                badges.push('<span class="tag is-info is-light">Controla Lote</span>');
+            }
+            if (rules.track_expiration) {
+                badges.push('<span class="tag is-warning is-light">Controla Validade</span>');
+            }
+            if (badges.length === 0) {
+                badges.push('<span class="tag is-white">Sem controle de lote ou validade</span>');
+            }
+            trackingPreview.innerHTML =
+                '<div class="is-flex is-align-items-center is-flex-wrap-wrap" style="gap: 0.5rem;">' +
+                '<span class="is-size-7 has-text-weight-semibold has-text-grey-dark">Rastreabilidade da categoria:</span>' +
+                badges.join('') +
+                '</div>';
+        }
+
+        if (categorySelect) {
+            categorySelect.addEventListener('change', updateTrackingPreview);
+            updateTrackingPreview();
+        }
+
+        const catModal = document.getElementById('qm-category');
+        if (catModal) {
+            catModal.addEventListener('quick-create:success', (e) => {
+                const data = e.detail && e.detail.data;
+                if (data && data.id !== undefined) {
+                    trackingMap[String(data.id)] = {
+                        track_batch: Boolean(data.track_batch),
+                        track_expiration: Boolean(data.track_expiration),
+                    };
+                }
+            });
+        }
+    });
+</script>
+{% endblock %}

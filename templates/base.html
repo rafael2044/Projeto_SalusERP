@@ -1,0 +1,183 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="pt-br" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}SalusERP{% endblock %}</title>
+    <script>
+        (function () {
+            const saved = localStorage.getItem('app_theme');
+            if (saved === 'dark' || saved === 'light') {
+                document.documentElement.setAttribute('data-theme', saved);
+            }
+        })();
+    </script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@1.0.2/css/bulma.min.css">
+    <link rel="stylesheet" href="{% static 'css/custom.css' %}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body class="{% if user.is_authenticated %}has-sidebar{% endif %}">
+    {% if user.is_authenticated %}
+        <script>
+            if (localStorage.getItem('sidebar_collapsed') === '1') {
+                document.body.classList.add('sidebar-collapsed');
+            }
+        </script>
+        {% include 'partials/sidebar.html' %}
+    {% endif %}
+
+    {% block layout %}
+        <main class="section">
+            <div class="container">
+                {% include 'partials/messages.html' %}
+                {% block content %}{% endblock %}
+            </div>
+        </main>
+    {% endblock %}
+
+    {% if user.is_authenticated %}
+    <div class="modal" id="global-confirm-submit-modal">
+        <div class="modal-background"></div>
+        <div class="modal-card">
+            <header class="modal-card-head py-4">
+                <p class="modal-card-title is-size-5 js-csm-title">Confirmar operação</p>
+                <button type="button" class="delete js-csm-close" aria-label="Fechar"></button>
+            </header>
+            <section class="modal-card-body">
+                <p class="js-csm-message">Deseja realmente confirmar esta operação?</p>
+            </section>
+            <footer class="modal-card-foot py-3 is-justify-content-flex-end">
+                <div class="buttons">
+                    <button type="button" class="button is-light js-csm-close">Voltar e revisar</button>
+                    <button type="button" class="button is-link js-csm-confirm">Confirmar</button>
+                </div>
+            </footer>
+        </div>
+    </div>
+    {% endif %}
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // Retrair / Expandir sidebar no desktop (persistido em localStorage)
+            const collapseBtn = document.getElementById('sidebar-collapse-btn');
+            const expandBtn = document.getElementById('sidebar-expand-btn');
+            if (collapseBtn) {
+                collapseBtn.addEventListener('click', () => {
+                    document.body.classList.add('sidebar-collapsed');
+                    localStorage.setItem('sidebar_collapsed', '1');
+                });
+            }
+            if (expandBtn) {
+                expandBtn.addEventListener('click', () => {
+                    document.body.classList.remove('sidebar-collapsed');
+                    localStorage.setItem('sidebar_collapsed', '0');
+                });
+            }
+
+            // Drawer da sidebar em telas menores (mobile/tablet)
+            const mobileOpenBtn = document.getElementById('mobile-sidebar-open');
+            const mobileCloseBtn = document.getElementById('mobile-sidebar-close');
+            const overlay = document.getElementById('sidebar-overlay');
+            const closeMobileSidebar = () => document.body.classList.remove('sidebar-mobile-open');
+
+            if (mobileOpenBtn) {
+                mobileOpenBtn.addEventListener('click', () => {
+                    document.body.classList.add('sidebar-mobile-open');
+                });
+            }
+            if (mobileCloseBtn) mobileCloseBtn.addEventListener('click', closeMobileSidebar);
+            if (overlay) overlay.addEventListener('click', closeMobileSidebar);
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') closeMobileSidebar();
+            });
+
+            // Alternância de tema Claro / Escuro (Bulma 1.0 data-theme + localStorage)
+            const themeToggleBtn = document.getElementById('theme-toggle-btn');
+            const themeToggleLabel = document.getElementById('theme-toggle-label');
+            const themeToggleIcon = document.getElementById('theme-toggle-icon');
+
+            function syncThemeButton() {
+                const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+                if (themeToggleLabel) {
+                    themeToggleLabel.textContent = isDark ? 'Tema claro' : 'Tema escuro';
+                }
+                if (themeToggleIcon) {
+                    themeToggleIcon.textContent = isDark ? '☀' : '☾';
+                }
+            }
+
+            syncThemeButton();
+            if (themeToggleBtn) {
+                themeToggleBtn.addEventListener('click', () => {
+                    const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+                    const next = current === 'dark' ? 'light' : 'dark';
+                    document.documentElement.setAttribute('data-theme', next);
+                    localStorage.setItem('app_theme', next);
+                    syncThemeButton();
+                    document.dispatchEvent(new CustomEvent('app:theme-changed', { detail: { theme: next } }));
+                });
+            }
+
+            // Botão de fechar das notificações do Bulma
+            document.querySelectorAll('.notification .delete').forEach((closeBtn) => {
+                closeBtn.addEventListener('click', () => {
+                    closeBtn.parentNode.remove();
+                });
+            });
+
+            // Relógio regressivo de expiração da sessão na sidebar
+            const countdownBox = document.getElementById('session-countdown-box');
+            const countdownTime = document.getElementById('session-countdown-time');
+            const countdownBar = document.getElementById('session-countdown-bar');
+            if (countdownBox && countdownTime) {
+                let remaining = parseInt(countdownBox.dataset.seconds || '0', 10);
+                const maxSeconds = Math.max(1, parseInt(countdownBox.dataset.maxSeconds || String(remaining), 10));
+                const loginUrl = countdownBox.dataset.loginUrl || '/login/';
+
+                function formatTimer(secs) {
+                    const s = Math.max(0, secs);
+                    const days = Math.floor(s / 86400);
+                    const hrs = Math.floor((s % 86400) / 3600);
+                    const mins = Math.floor((s % 3600) / 60);
+                    const remSecs = s % 60;
+                    const pad = (n) => String(n).padStart(2, '0');
+                    if (days > 0) return `${days}d ${pad(hrs)}:${pad(mins)}:${pad(remSecs)}`;
+                    if (hrs > 0) return `${pad(hrs)}:${pad(mins)}:${pad(remSecs)}`;
+                    return `${pad(mins)}:${pad(remSecs)}`;
+                }
+
+                function renderTimer() {
+                    countdownTime.textContent = formatTimer(remaining);
+                    if (countdownBar) {
+                        const pct = Math.max(0, Math.min(100, (remaining / maxSeconds) * 100));
+                        countdownBar.style.width = `${pct}%`;
+                    }
+                    countdownBox.classList.remove('is-warning-state', 'is-danger-state');
+                    if (remaining <= 60) {
+                        countdownBox.classList.add('is-danger-state');
+                    } else if (remaining <= 300) {
+                        countdownBox.classList.add('is-warning-state');
+                    }
+                }
+
+                renderTimer();
+                const timerInterval = setInterval(() => {
+                    remaining -= 1;
+                    if (remaining <= 0) {
+                        remaining = 0;
+                        renderTimer();
+                        clearInterval(timerInterval);
+                        window.location.href = loginUrl;
+                        return;
+                    }
+                    renderTimer();
+                }, 1000);
+            }
+        });
+    </script>
+    <script src="{% static 'js/quick_create_modal.js' %}"></script>
+    <script src="{% static 'js/confirm_submit_modal.js' %}"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

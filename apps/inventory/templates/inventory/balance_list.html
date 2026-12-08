@@ -1,0 +1,225 @@
+{% extends 'base.html' %}
+
+{% block title %}Saldos em Estoque · SalusERP{% endblock %}
+
+{% block extra_css %}
+<style>
+    .sort-header-link {
+        color: inherit;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        white-space: nowrap;
+    }
+    .sort-header-link:hover {
+        color: #3273dc;
+    }
+    .sort-indicator {
+        font-size: 0.75rem;
+        opacity: 0.45;
+    }
+    .sort-header-link.is-active .sort-indicator {
+        opacity: 1;
+        color: #3273dc;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mb-5">
+    <h1 class="title is-3 mb-1">Saldos em Estoque</h1>
+    <p class="subtitle is-6 has-text-grey">
+        Posição atual de cada material por almoxarifado, lote e validade.
+    </p>
+</div>
+
+<div class="box mb-5">
+    <form method="get" class="columns is-multiline is-vcentered is-variable is-2">
+        {% if current_sort %}
+            <input type="hidden" name="sort" value="{{ current_sort }}">
+            <input type="hidden" name="dir" value="{{ current_dir }}">
+        {% endif %}
+
+        <div class="column is-12-tablet is-4-desktop">
+            <div class="control">
+                <input
+                    class="input"
+                    type="text"
+                    name="q"
+                    value="{{ search_query }}"
+                    placeholder="Buscar por material, SKU, lote ou almoxarifado..."
+                >
+            </div>
+        </div>
+
+        <div class="column is-6-tablet is-2-desktop">
+            <div class="control">
+                <div class="select is-fullwidth">
+                    <select name="warehouse" aria-label="Filtrar por almoxarifado">
+                        <option value="" {% if not warehouse_filter %}selected{% endif %}>Todos almoxarifados</option>
+                        {% for w in warehouses %}
+                            <option value="{{ w.pk }}" {% if warehouse_filter == w.pk|stringformat:"s" %}selected{% endif %}>{{ w.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="column is-6-tablet is-2-desktop">
+            <div class="control">
+                <div class="select is-fullwidth">
+                    <select name="category" aria-label="Filtrar por categoria">
+                        <option value="" {% if not category_filter %}selected{% endif %}>Todas categorias</option>
+                        {% for cat in categories %}
+                            <option value="{{ cat.pk }}" {% if category_filter == cat.pk|stringformat:"s" %}selected{% endif %}>{{ cat.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="column is-6-tablet is-2-desktop">
+            <div class="control">
+                <div class="select is-fullwidth">
+                    <select name="expiration" aria-label="Filtrar por validade do lote">
+                        <option value="" {% if not expiration_filter %}selected{% endif %}>Todas validades</option>
+                        {% for val, label in expiration_choices %}
+                            <option value="{{ val }}" {% if expiration_filter == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div class="column is-6-tablet is-2-desktop">
+            <button type="submit" class="button is-link is-light is-fullwidth">Filtrar</button>
+        </div>
+
+        <div class="column is-12 pt-1 is-flex is-justify-content-space-between is-align-items-center is-flex-wrap-wrap" style="gap: 0.5rem;">
+            <label class="checkbox is-size-7 has-text-grey">
+                <input type="checkbox" name="show_zero" value="1" {% if show_zero == '1' %}checked{% endif %} onchange="this.form.submit()">
+                Exibir também saldos zerados
+            </label>
+            {% if search_query or warehouse_filter or category_filter or expiration_filter or show_zero == '1' or current_sort %}
+                <a href="{% url 'inventory:balance_list' %}" class="is-size-7 has-text-grey">
+                    Limpar filtros e ordenação
+                </a>
+            {% endif %}
+        </div>
+    </form>
+</div>
+
+<div class="box">
+    {% if balances %}
+        <div class="table-container">
+            <table class="table is-fullwidth is-hoverable">
+                <thead>
+                    <tr>
+                        <th>
+                            <a href="{{ sort_urls.material }}" class="sort-header-link {% if current_sort == 'material' %}is-active{% endif %}">
+                                <span>Material</span>
+                                <span class="sort-indicator">{% if current_sort == 'material' %}{% if current_dir == 'asc' %}↑{% else %}↓{% endif %}{% else %}↕{% endif %}</span>
+                            </a>
+                        </th>
+                        <th>
+                            <a href="{{ sort_urls.warehouse }}" class="sort-header-link {% if current_sort == 'warehouse' %}is-active{% endif %}">
+                                <span>Almoxarifado</span>
+                                <span class="sort-indicator">{% if current_sort == 'warehouse' %}{% if current_dir == 'asc' %}↑{% else %}↓{% endif %}{% else %}↕{% endif %}</span>
+                            </a>
+                        </th>
+                        <th>
+                            <a href="{{ sort_urls.batch }}" class="sort-header-link {% if current_sort == 'batch' %}is-active{% endif %}">
+                                <span>Lote</span>
+                                <span class="sort-indicator">{% if current_sort == 'batch' %}{% if current_dir == 'asc' %}↑{% else %}↓{% endif %}{% else %}↕{% endif %}</span>
+                            </a>
+                        </th>
+                        <th>
+                            <a href="{{ sort_urls.expiration }}" class="sort-header-link {% if current_sort == 'expiration' %}is-active{% endif %}">
+                                <span>Validade</span>
+                                <span class="sort-indicator">{% if current_sort == 'expiration' %}{% if current_dir == 'asc' %}↑{% else %}↓{% endif %}{% else %}↕{% endif %}</span>
+                            </a>
+                        </th>
+                        <th class="has-text-right">
+                            <a href="{{ sort_urls.quantity }}" class="sort-header-link {% if current_sort == 'quantity' %}is-active{% endif %}">
+                                <span>Saldo</span>
+                                <span class="sort-indicator">{% if current_sort == 'quantity' %}{% if current_dir == 'asc' %}↑{% else %}↓{% endif %}{% else %}↕{% endif %}</span>
+                            </a>
+                        </th>
+                        <th class="has-text-right">
+                            <a href="{{ sort_urls.average_cost }}" class="sort-header-link {% if current_sort == 'average_cost' %}is-active{% endif %}">
+                                <span>Custo Médio</span>
+                                <span class="sort-indicator">{% if current_sort == 'average_cost' %}{% if current_dir == 'asc' %}↑{% else %}↓{% endif %}{% else %}↕{% endif %}</span>
+                            </a>
+                        </th>
+                        <th class="has-text-right">
+                            <a href="{{ sort_urls.total_value }}" class="sort-header-link {% if current_sort == 'total_value' %}is-active{% endif %}">
+                                <span>Valor Total</span>
+                                <span class="sort-indicator">{% if current_sort == 'total_value' %}{% if current_dir == 'asc' %}↑{% else %}↓{% endif %}{% else %}↕{% endif %}</span>
+                            </a>
+                        </th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for balance in balances %}
+                        <tr>
+                            <td class="is-vcentered">
+                                <a href="{% url 'materials:detail' balance.material.pk %}" class="has-text-weight-medium has-text-dark">
+                                    {{ balance.material.name }}
+                                </a>
+                                <p class="is-size-7 has-text-grey">
+                                    {{ balance.material.category.name }}
+                                    {% if balance.material.sku %} · SKU: {{ balance.material.sku }}{% endif %}
+                                </p>
+                            </td>
+                            <td class="is-vcentered">
+                                {{ balance.warehouse.name }}
+                            </td>
+                            <td class="is-vcentered">
+                                {% if balance.batch_number %}
+                                    <span class="tag is-info is-light">{{ balance.batch_number }}</span>
+                                {% else %}
+                                    <span class="has-text-grey-light">—</span>
+                                {% endif %}
+                            </td>
+                            <td class="is-vcentered">
+                                {% if balance.expiration_date %}
+                                    <span class="tag {% if balance.expiration_date < today %}is-danger is-light{% else %}is-warning is-light{% endif %}">
+                                        {{ balance.expiration_date|date:"d/m/Y" }}{% if balance.expiration_date < today %} · Vencido{% endif %}
+                                    </span>
+                                {% else %}
+                                    <span class="has-text-grey-light">—</span>
+                                {% endif %}
+                            </td>
+                            <td class="has-text-right is-vcentered">
+                                <span class="has-text-weight-semibold {% if balance.quantity == 0 %}has-text-grey-light{% endif %}">
+                                    {{ balance.quantity|floatformat:"-3" }}
+                                </span>
+                                <span class="is-size-7 has-text-grey">{{ balance.material.unit }}</span>
+                            </td>
+                            <td class="has-text-right is-vcentered is-size-7 has-text-grey-dark">
+                                R$ {{ balance.material.average_cost|floatformat:2 }}
+                            </td>
+                            <td class="has-text-right is-vcentered is-size-7 has-text-weight-semibold">
+                                R$ {{ balance.estimated_value|floatformat:2 }}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% include 'partials/pagination.html' %}
+    {% else %}
+        <div class="has-text-centered py-6">
+            <p class="title is-5 has-text-grey mb-2">Nenhum saldo em estoque encontrado</p>
+            <p class="is-size-6 has-text-grey-light">
+                {% if search_query or warehouse_filter or category_filter or expiration_filter %}
+                    Tente ajustar os filtros aplicados.
+                {% else %}
+                    Nenhum saldo disponível para exibição no momento.
+                {% endif %}
+            </p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

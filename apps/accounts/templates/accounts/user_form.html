@@ -1,0 +1,255 @@
+{% extends 'base.html' %}
+
+{% block title %}
+    {% if object %}Editar Usuário{% else %}Novo Usuário{% endif %} · SalusERP
+{% endblock %}
+
+{% block content %}
+<div class="columns is-centered">
+    <div class="column is-12-tablet is-8-desktop">
+        <div class="level mb-5">
+            <div class="level-left">
+                <div>
+                    <h1 class="title is-3 mb-1">
+                        {% if object %}Editar usuário{% else %}Novo usuário{% endif %}
+                    </h1>
+                    <p class="subtitle is-6 has-text-grey">
+                        {% if object %}
+                            Atualize os dados e grupos de acesso de {{ object.username }}.
+                        {% else %}
+                            Cadastre um usuário e atribua os grupos de acesso correspondentes.
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+            <div class="level-right">
+                <div class="buttons">
+                    {% if object and perms.auth.change_user %}
+                        <a href="{% url 'accounts:user_schedule' object.pk %}" class="button is-info is-light">
+                            Escala / Calendário
+                        </a>
+                    {% endif %}
+                    <a href="{% url 'accounts:user_list' %}" class="button is-light">
+                        Voltar
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="box p-5">
+            {% if form.non_field_errors %}
+                <div class="notification is-danger is-light is-size-7 mb-4">
+                    {% for error in form.non_field_errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <form method="post" novalidate>
+                {% csrf_token %}
+
+                <div class="columns is-multiline">
+                    <div class="column is-12-mobile is-4-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.username.id_for_label }}">
+                                {{ form.username.label }} <span class="has-text-danger">*</span>
+                            </label>
+                            <div class="control">
+                                {{ form.username }}
+                            </div>
+                            {% for error in form.username.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-mobile is-4-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.cpf.id_for_label }}">
+                                {{ form.cpf.label }}
+                            </label>
+                            <div class="control">
+                                {{ form.cpf }}
+                            </div>
+                            <p class="help has-text-grey">Identificador único para importação/exportação de escalas.</p>
+                            {% for error in form.cpf.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-mobile is-4-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.email.id_for_label }}">
+                                {{ form.email.label }}
+                            </label>
+                            <div class="control">
+                                {{ form.email }}
+                            </div>
+                            {% for error in form.email.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-mobile is-6-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.first_name.id_for_label }}">
+                                {{ form.first_name.label }}
+                            </label>
+                            <div class="control">
+                                {{ form.first_name }}
+                            </div>
+                            {% for error in form.first_name.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12-mobile is-6-tablet">
+                        <div class="field">
+                            <label class="label is-small" for="{{ form.last_name.id_for_label }}">
+                                {{ form.last_name.label }}
+                            </label>
+                            <div class="control">
+                                {{ form.last_name }}
+                            </div>
+                            {% for error in form.last_name.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    {% if form.password1 %}
+                        <div class="column is-12-mobile is-6-tablet">
+                            <div class="field">
+                                <label class="label is-small" for="{{ form.password1.id_for_label }}">
+                                    Senha <span class="has-text-danger">*</span>
+                                </label>
+                                <div class="control">
+                                    {{ form.password1 }}
+                                </div>
+                                {% for error in form.password1.errors %}
+                                    <p class="help is-danger">{{ error }}</p>
+                                {% endfor %}
+                            </div>
+                        </div>
+
+                        <div class="column is-12-mobile is-6-tablet">
+                            <div class="field">
+                                <label class="label is-small" for="{{ form.password2.id_for_label }}">
+                                    Confirmar senha <span class="has-text-danger">*</span>
+                                </label>
+                                <div class="control">
+                                    {{ form.password2 }}
+                                </div>
+                                {% for error in form.password2.errors %}
+                                    <p class="help is-danger">{{ error }}</p>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    {% endif %}
+
+                    <div class="column is-12">
+                        <div class="notification is-light mb-2">
+                            <div class="level is-mobile mb-2">
+                                <div class="level-left">
+                                    <p class="has-text-weight-semibold is-size-6">Grupos de Acesso</p>
+                                </div>
+                                {% if perms.auth.add_group %}
+                                    <div class="level-right">
+                                        <a href="{% url 'accounts:group_create' %}" class="is-size-7 has-text-link">
+                                            + Novo grupo
+                                        </a>
+                                    </div>
+                                {% endif %}
+                            </div>
+
+                            {% if form.groups.field.queryset.exists %}
+                                <div class="columns is-multiline is-variable is-2">
+                                    {% for checkbox in form.groups %}
+                                        <div class="column is-12-mobile is-6-tablet is-4-desktop">
+                                            <label class="checkbox is-size-7 is-flex is-align-items-center" style="gap: 0.45rem;">
+                                                {{ checkbox.tag }}
+                                                <span>{{ checkbox.choice_label }}</span>
+                                            </label>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <p class="is-size-7 has-text-grey">
+                                    Nenhum grupo cadastrado ainda.
+                                </p>
+                            {% endif %}
+                            {% for error in form.groups.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12">
+                        <div class="field">
+                            <label class="checkbox is-size-6 mr-5">
+                                {{ form.is_active }}
+                                <span class="ml-1">Usuário ativo</span>
+                            </label>
+                            {% if form.is_superuser %}
+                                <label class="checkbox is-size-6">
+                                    {{ form.is_superuser }}
+                                    <span class="ml-1">Administrador geral</span>
+                                </label>
+                            {% endif %}
+                            {% for error in form.is_active.errors %}
+                                <p class="help is-danger">{{ error }}</p>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="column is-12">
+                        <div class="notification is-info is-light is-size-7 py-3 px-4 mb-0 is-flex is-justify-content-space-between is-align-items-center is-flex-wrap-wrap" style="gap: 0.5rem;">
+                            <div>
+                                <strong>Escala de Acesso (Calendário):</strong>
+                                {% if object %}
+                                    Configure os dias do mês e turnos permitidos para este usuário (sem escala cadastrada = acesso livre).
+                                {% else %}
+                                    Após salvar o usuário, você poderá definir os dias e horários permitidos no calendário de escala.
+                                {% endif %}
+                            </div>
+                            {% if object and perms.auth.change_user %}
+                                <a href="{% url 'accounts:user_schedule' object.pk %}" class="button is-info is-small">
+                                    Abrir Calendário de Escala
+                                </a>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <hr>
+
+                <div class="buttons is-right">
+                    <a href="{% url 'accounts:user_list' %}" class="button is-light">Cancelar</a>
+                    <button type="submit" class="button is-link">
+                        {% if object %}Salvar alterações{% else %}Cadastrar usuário{% endif %}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    document.querySelectorAll('.js-cpf-mask').forEach((input) => {
+        input.addEventListener('input', () => {
+            let v = input.value.replace(/\D/g, '').slice(0, 11);
+            if (v.length > 9) v = v.replace(/(\d{3})(\d{3})(\d{3})(\d{1,2})/, '$1.$2.$3-$4');
+            else if (v.length > 6) v = v.replace(/(\d{3})(\d{3})(\d{1,3})/, '$1.$2.$3');
+            else if (v.length > 3) v = v.replace(/(\d{3})(\d{1,3})/, '$1.$2');
+            input.value = v;
+        });
+    });
+});
+</script>
+{% endblock %}

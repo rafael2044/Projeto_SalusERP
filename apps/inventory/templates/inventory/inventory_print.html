@@ -1,0 +1,116 @@
+{% extends 'base.html' %}
+
+{% block title %}Folha de Contagem · Inventário #{{ inventory.pk }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    @media print {
+        .navbar, .no-print { display: none !important; }
+        main.section { padding: 0 !important; }
+        .container { max-width: 100% !important; width: 100% !important; }
+        .box { box-shadow: none !important; border: 1px solid #d1d5db !important; }
+        body { background: #fff !important; font-size: 11px !important; }
+        table.table th, table.table td { padding: 0.35rem 0.45rem !important; }
+    }
+    .signature-line {
+        border-top: 1px solid #4a5568;
+        margin-top: 3rem;
+        padding-top: 0.4rem;
+        text-align: center;
+        font-size: 0.8rem;
+        color: #4a5568;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="level mb-4 no-print">
+    <div class="level-left">
+        <a href="{% url 'inventory:inventory_detail' inventory.pk %}" class="button is-light">
+            Voltar ao inventário
+        </a>
+    </div>
+    <div class="level-right">
+        <button type="button" class="button is-link" onclick="window.print()">
+            Imprimir folha de contagem
+        </button>
+    </div>
+</div>
+
+<div class="box p-5">
+    <div class="is-flex is-justify-content-space-between is-align-items-flex-start mb-4" style="border-bottom: 2px solid #1f2937; padding-bottom: 0.75rem;">
+        <div>
+            <h1 class="title is-4 mb-1">FOLHA DE CONTAGEM DE INVENTÁRIO #{{ inventory.pk }}</h1>
+            <p class="is-size-7 has-text-grey-dark">
+                <strong>Escopo:</strong> {{ inventory.scope_summary }}
+                · <strong>Modo:</strong> {% if inventory.blind_count %}Contagem Cega{% else %}Saldo Visível{% endif %}
+            </p>
+        </div>
+        <div class="has-text-right is-size-7">
+            <div><strong>Iniciado em:</strong> {{ inventory.started_at|date:"d/m/Y H:i" }}</div>
+            <div><strong>Responsável:</strong> {{ inventory.created_by.get_full_name|default:inventory.created_by.username }}</div>
+            <div><strong>Status:</strong> {{ inventory.get_status_display }}</div>
+        </div>
+    </div>
+
+    {% if inventory.notes %}
+        <p class="is-size-7 mb-4"><strong>Observações:</strong> {{ inventory.notes }}</p>
+    {% endif %}
+
+    <table class="table is-fullwidth is-bordered is-narrow is-size-7">
+        <thead>
+            <tr>
+                <th>Almoxarifado</th>
+                <th>Material / SKU</th>
+                <th>Unid.</th>
+                <th>Lote / Validade</th>
+                {% if show_system_qty %}
+                    <th class="has-text-right">Saldo Sistema</th>
+                {% endif %}
+                <th style="width: 110px;" class="has-text-right">Qtd. Contada</th>
+                <th style="width: 160px;">Observações</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in items %}
+                <tr>
+                    <td>{{ item.warehouse.name }}</td>
+                    <td>
+                        <strong>{{ item.material.name }}</strong>
+                        {% if item.material.sku %} <span class="has-text-grey">({{ item.material.sku }})</span>{% endif %}
+                    </td>
+                    <td>{{ item.material.unit.code }}</td>
+                    <td>
+                        {% if item.batch_number %}{{ item.batch_number }}{% endif %}
+                        {% if item.expiration_date %} · {{ item.expiration_date|date:"d/m/Y" }}{% endif %}
+                        {% if not item.batch_number and not item.expiration_date %}—{% endif %}
+                    </td>
+                    {% if show_system_qty %}
+                        <td class="has-text-right">{{ item.system_quantity|floatformat:"-3" }}</td>
+                    {% endif %}
+                    <td class="has-text-right">
+                        {% if item.counted_quantity is not None %}{{ item.counted_quantity|floatformat:"-3" }}{% endif %}
+                    </td>
+                    <td>{{ item.notes }}</td>
+                </tr>
+            {% empty %}
+                <tr>
+                    <td colspan="7" class="has-text-centered has-text-grey">Nenhum item listado.</td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div class="columns mt-6">
+        <div class="column is-4">
+            <div class="signature-line">Conferente 1</div>
+        </div>
+        <div class="column is-4">
+            <div class="signature-line">Conferente 2</div>
+        </div>
+        <div class="column is-4">
+            <div class="signature-line">Responsável pelo Estoque</div>
+        </div>
+    </div>
+</div>
+{% endblock %}

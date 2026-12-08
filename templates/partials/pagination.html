@@ -1,0 +1,71 @@
+{% load pagination_tags %}
+{% if page_obj and page_obj.paginator.count > 0 %}
+    <div class="mt-5 pt-4" style="border-top: 1px solid #f0f1f4;">
+        <div class="level is-mobile mb-3 is-flex-wrap-wrap" style="gap: 0.75rem;">
+            <div class="level-left">
+                <p class="is-size-7 has-text-grey">
+                    Exibindo <strong>{{ page_obj.start_index }}</strong>–<strong>{{ page_obj.end_index }}</strong>
+                    de <strong>{{ page_obj.paginator.count }}</strong>
+                    {% if page_obj.paginator.count == 1 %}registro{% else %}registros{% endif %}
+                </p>
+            </div>
+
+            {% if allowed_per_page %}
+                <div class="level-right">
+                    <div class="is-flex is-align-items-center" style="gap: 0.5rem;">
+                        <span class="is-size-7 has-text-grey">Por página:</span>
+                        <div class="buttons has-addons are-small mb-0">
+                            {% for size in allowed_per_page %}
+                                <a href="{% per_page_url size %}"
+                                   class="button {% if current_per_page == size %}is-link is-light has-text-weight-semibold{% else %}is-white{% endif %}">
+                                    {{ size }}
+                                </a>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+
+        {% if page_obj.paginator.num_pages > 1 %}
+            <nav class="pagination is-small is-centered" role="navigation" aria-label="Paginação">
+                {% if page_obj.has_previous %}
+                    <a class="pagination-previous" href="{% page_url page_obj.previous_page_number %}">
+                        Anterior
+                    </a>
+                {% else %}
+                    <a class="pagination-previous is-disabled" aria-disabled="true">Anterior</a>
+                {% endif %}
+
+                {% if page_obj.has_next %}
+                    <a class="pagination-next" href="{% page_url page_obj.next_page_number %}">
+                        Próxima
+                    </a>
+                {% else %}
+                    <a class="pagination-next is-disabled" aria-disabled="true">Próxima</a>
+                {% endif %}
+
+                <ul class="pagination-list">
+                    {% elided_page_range page_obj as pages %}
+                    {% for num in pages %}
+                        {% if num == page_obj.paginator.ELLIPSIS %}
+                            <li><span class="pagination-ellipsis">&hellip;</span></li>
+                        {% elif num == page_obj.number %}
+                            <li>
+                                <a class="pagination-link is-current" aria-label="Página {{ num }}" aria-current="page">
+                                    {{ num }}
+                                </a>
+                            </li>
+                        {% else %}
+                            <li>
+                                <a class="pagination-link" href="{% page_url num %}" aria-label="Ir para página {{ num }}">
+                                    {{ num }}
+                                </a>
+                            </li>
+                        {% endif %}
+                    {% endfor %}
+                </ul>
+            </nav>
+        {% endif %}
+    </div>
+{% endif %}

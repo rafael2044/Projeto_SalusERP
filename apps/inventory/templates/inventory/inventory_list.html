@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+{% load pagination_tags %}
+
+{% block title %}Inventário · SalusERP{% endblock %}
+
+{% block content %}
+<div class="level mb-5">
+    <div class="level-left">
+        <div>
+            <h1 class="title is-3 mb-1">Inventário</h1>
+            <p class="subtitle is-6 has-text-grey">
+                Realize contagens físicas por almoxarifado, por categoria ou geral com bloqueio automático de movimentações e pedidos.
+            </p>
+        </div>
+    </div>
+    <div class="level-right">
+        {% if perms.inventory.add_inventorycount %}
+            <a href="{% url 'inventory:inventory_create' %}" class="button is-link">
+                + Novo inventário
+            </a>
+        {% endif %}
+    </div>
+</div>
+
+{% include 'inventory/_inventory_lock_banner.html' %}
+
+<div class="box p-4 mb-5">
+    <form method="get">
+        <div class="columns is-vcentered is-variable is-2">
+            <div class="column is-12-mobile is-4-tablet">
+                <div class="select is-fullwidth">
+                    <select name="scope">
+                        <option value="">Todos os escopos</option>
+                        {% for val, label in scope_choices %}
+                            <option value="{{ val }}" {% if scope_filter == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="column is-12-mobile is-4-tablet">
+                <div class="select is-fullwidth">
+                    <select name="status">
+                        <option value="">Todos os status</option>
+                        {% for val, label in status_choices %}
+                            <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="column is-12-mobile is-4-tablet">
+                <div class="buttons">
+                    <button type="submit" class="button is-link is-light">Filtrar</button>
+                    {% if scope_filter or status_filter %}
+                        <a href="{% url 'inventory:inventory_list' %}" class="button is-light">Limpar</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<div class="box p-0">
+    {% if inventories %}
+        <div class="table-container">
+            <table class="table is-fullwidth is-hoverable is-striped mb-0">
+                <thead>
+                    <tr>
+                        {% sort_th 'id' '#' %}
+                        {% sort_th 'scope' 'Escopo' %}
+                        {% sort_th 'blind' 'Contagem' %}
+                        {% sort_th 'progress' 'Progresso' %}
+                        {% sort_th 'status' 'Status' %}
+                        {% sort_th 'started_at' 'Iniciado em' %}
+                        {% sort_th 'created_by' 'Responsável' %}
+                        <th class="has-text-right">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for inv in inventories %}
+                        <tr>
+                            <td class="has-text-weight-semibold">#{{ inv.pk }}</td>
+                            <td>
+                                <span class="has-text-weight-medium">{{ inv.scope_summary }}</span>
+                            </td>
+                            <td>
+                                {% if inv.blind_count %}
+                                    <span class="tag is-info is-light">Cega</span>
+                                {% else %}
+                                    <span class="tag is-light">Saldo visível</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="is-size-7 has-text-grey-dark">
+                                    {{ inv.counted_items }} / {{ inv.total_items }} itens
+                                </span>
+                            </td>
+                            <td>
+                                <span class="tag {{ inv.status_badge_class }}">{{ inv.get_status_display }}</span>
+                            </td>
+                            <td class="is-size-7">{{ inv.started_at|date:"d/m/Y H:i" }}</td>
+                            <td class="is-size-7">{{ inv.created_by.get_full_name|default:inv.created_by.username }}</td>
+                            <td class="has-text-right">
+                                <div class="buttons is-right are-small">
+                                    <a href="{% url 'inventory:inventory_detail' inv.pk %}" class="button is-link is-light">
+                                        {% if inv.is_in_progress %}Contar / Gerenciar{% else %}Detalhes{% endif %}
+                                    </a>
+                                    <a href="{% url 'inventory:inventory_print' inv.pk %}" class="button is-light">
+                                        Imprimir
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <div class="has-text-centered p-6">
+            <p class="has-text-grey mb-3">Nenhum inventário registrado até o momento.</p>
+            {% if perms.inventory.add_inventorycount %}
+                <a href="{% url 'inventory:inventory_create' %}" class="button is-link is-light is-small">
+                    Iniciar primeiro inventário
+                </a>
+            {% endif %}
+        </div>
+    {% endif %}
+</div>
+
+{% include 'partials/pagination.html' %}
+{% endblock %}

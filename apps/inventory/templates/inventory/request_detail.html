@@ -1,0 +1,276 @@
+{% extends 'base.html' %}
+
+{% block title %}Pedido #{{ material_request.pk }} · SalusERP{% endblock %}
+
+{% block content %}
+<div class="level mb-5">
+    <div class="level-left">
+        <div>
+            <h1 class="title is-3 mb-1">
+                Pedido #{{ material_request.pk }}
+                {% if material_request.is_transfer_request %}
+                    <span class="tag is-link is-light is-medium ml-2">Entre Almoxarifados</span>
+                {% endif %}
+                {% if material_request.status == 'PENDING' %}
+                    <span class="tag is-warning is-light is-medium ml-2">Pendente</span>
+                {% elif material_request.status == 'FULFILLED' %}
+                    <span class="tag is-success is-light is-medium ml-2">Atendido</span>
+                {% elif material_request.status == 'PARTIALLY_FULFILLED' %}
+                    <span class="tag is-info is-light is-medium ml-2">Atendido Parcialmente</span>
+                {% else %}
+                    <span class="tag is-danger is-light is-medium ml-2">Cancelado</span>
+                {% endif %}
+            </h1>
+            <p class="subtitle is-6 has-text-grey">
+                Solicitado em {{ material_request.created_at|date:"d/m/Y \à\s H:i" }} por {{ material_request.requested_by.username }}.
+            </p>
+        </div>
+    </div>
+    <div class="level-right">
+        <div class="buttons">
+            <a href="{% url 'inventory:request_print' material_request.pk %}" class="button is-light">
+                Imprimir
+            </a>
+            {% if perms.core.access_pedidos_page %}
+                <a href="{% url 'inventory:request_list' %}" class="button is-light">Voltar aos pedidos</a>
+            {% elif perms.core.access_atendimento_pedidos_page %}
+                <a href="{% url 'inventory:fulfillment_list' %}" class="button is-light">Voltar ao atendimento</a>
+            {% endif %}
+
+            {% if material_request.can_be_fulfilled and perms.core.access_atendimento_pedidos_page %}
+                <a href="{% url 'inventory:fulfillment_process' material_request.pk %}" class="button is-link">
+                    {% if material_request.is_partially_fulfilled %}Atender restante{% else %}Atender pedido{% endif %}
+                </a>
+            {% endif %}
+
+            {% if not material_request.is_transfer_request and material_request.is_fulfilled and has_returnable_items and perms.inventory.add_stockmovement %}
+                {% if perms.core.access_pedidos_page or perms.core.access_atendimento_pedidos_page %}
+                    <a href="{% url 'inventory:return' %}?request={{ material_request.pk }}" class="button is-info is-light">
+                        Registrar devolução
+                    </a>
+                {% endif %}
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="box mb-5">
+    <div class="columns is-multiline">
+        {% if material_request.is_transfer_request %}
+            <div class="column is-12-mobile is-4-tablet">
+                <p class="heading has-text-grey">Almoxarifado de Origem</p>
+                <p class="has-text-weight-medium">{{ material_request.warehouse.name }}</p>
+            </div>
+            <div class="column is-12-mobile is-4-tablet">
+                <p class="heading has-text-grey">Almoxarifado Solicitante (Destino)</p>
+                <p class="has-text-weight-medium">{{ material_request.destination_warehouse.name }}</p>
+            </div>
+        {% else %}
+            <div class="column is-12-mobile is-4-tablet">
+                <p class="heading has-text-grey">Setor / Centro de Custo</p>
+                <p class="has-text-weight-medium">{{ material_request.cost_center }}</p>
+            </div>
+            <div class="column is-12-mobile is-4-tablet">
+                <p class="heading has-text-grey">Almoxarifado</p>
+                <p class="has-text-weight-medium">{{ material_request.warehouse.name }}</p>
+            </div>
+        {% endif %}
+        <div class="column is-12-mobile is-4-tablet">
+            <p class="heading has-text-grey">
+                {% if material_request.is_transfer_request %}Transferência(s) Gerada(s){% else %}Movimentação(ões) de Saída{% endif %}
+            </p>
+            {% if fulfillment_movements %}
+                <div class="tags mb-0">
+                    {% for mov in fulfillment_movements %}
+                        {% if perms.core.access_movimentacoes_page %}
+                            <a href="{% url 'inventory:movement_detail' mov.pk %}" class="tag is-link is-light">
+                                {% if material_request.is_transfer_request %}Transferência{% else %}Saída{% endif %} #{{ mov.pk }} →
+                            </a>
+                        {% else %}
+                            <span class="tag is-light">
+                                {% if material_request.is_transfer_request %}Transferência{% else %}Saída{% endif %} #{{ mov.pk }}
+                            </span>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="has-text-grey-light">Ainda não atendido</p>
+            {% endif %}
+        </div>
+
+        {% if material_request.fulfilled_at %}
+            <div class="column is-12-mobile is-6-tablet">
+                <p class="heading has-text-grey">Atendido por</p>
+                <p class="is-size-7">
+                    {{ material_request.fulfilled_by.username }} em {{ material_request.fulfilled_at|date:"d/m/Y \à\s H:i" }}
+                </p>
+            </div>
+        {% endif %}
+
+        {% if material_request.notes %}
+            <div class="column is-12">
+                <p class="heading has-text-grey">Observações do Pedido</p>
+                <p class="has-text-grey-dark">{{ material_request.notes|linebreaksbr }}</p>
+            </div>
+        {% endif %}
+
+        {% if material_request.fulfillment_notes %}
+            <div class="column is-12">
+                <p class="heading has-text-grey">Observações do Atendimento</p>
+                <p class="has-text-grey-dark">{{ material_request.fulfillment_notes|linebreaksbr }}</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="box mb-5">
+    <h2 class="title is-5 mb-4">Itens do Pedido ({{ material_request.items.count }})</h2>
+    <div class="table-container">
+        <table class="table is-fullwidth is-hoverable">
+            <thead>
+                <tr>
+                    <th>Material</th>
+                    <th>Lote / Validade</th>
+                    <th class="has-text-right">Qtd. Solicitada</th>
+                    <th class="has-text-right">Qtd. Liberada</th>
+                    {% if material_request.is_fulfilled %}
+                        <th class="has-text-right">Qtd. Devolvida</th>
+                    {% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in item_rows %}
+                    <tr>
+                        <td class="is-vcentered">
+                            <p class="has-text-weight-medium">{{ row.item.material.name }}</p>
+                            {% if row.item.material.sku %}
+                                <p class="is-size-7 has-text-grey">SKU: {{ row.item.material.sku }}</p>
+                            {% endif %}
+                        </td>
+                        <td class="is-vcentered">
+                            {% if row.allocations %}
+                                <div class="tags mb-0">
+                                    {% for alloc in row.allocations %}
+                                        {% if alloc.batch_number or alloc.expiration_date %}
+                                            <span class="tag is-info is-light">
+                                                {% if alloc.batch_number %}{{ alloc.batch_number }}{% endif %}
+                                                {% if alloc.batch_number and alloc.expiration_date %} · {% endif %}
+                                                {% if alloc.expiration_date %}{{ alloc.expiration_date|date:"d/m/Y" }}{% endif %}
+                                                {% if row.allocations|length > 1 %} ({{ alloc.quantity|floatformat:"-3" }} {{ row.item.material.unit }}){% endif %}
+                                            </span>
+                                        {% endif %}
+                                    {% endfor %}
+                                </div>
+                                {% if not row.item.material.requires_tracking %}
+                                    <span class="has-text-grey-light">—</span>
+                                {% endif %}
+                            {% elif row.item.batch_number or row.item.expiration_date %}
+                                <div class="tags mb-0">
+                                    {% if row.item.batch_number %}
+                                        <span class="tag is-info is-light">{{ row.item.batch_number }}</span>
+                                    {% endif %}
+                                    {% if row.item.expiration_date %}
+                                        <span class="tag is-warning is-light">{{ row.item.expiration_date|date:"d/m/Y" }}</span>
+                                    {% endif %}
+                                </div>
+                            {% else %}
+                                <span class="has-text-grey-light">—</span>
+                            {% endif %}
+                        </td>
+                        <td class="has-text-right is-vcentered">
+                            {{ row.item.requested_quantity|floatformat:"-3" }}
+                            <span class="is-size-7 has-text-grey">{{ row.item.material.unit }}</span>
+                        </td>
+                        <td class="has-text-right is-vcentered has-text-weight-semibold">
+                            {% if material_request.is_fulfilled %}
+                                {{ row.item.fulfilled_quantity|floatformat:"-3" }}
+                                <span class="is-size-7 has-text-grey has-text-weight-normal">{{ row.item.material.unit }}</span>
+                            {% else %}
+                                <span class="has-text-grey-light">—</span>
+                            {% endif %}
+                        </td>
+                        {% if material_request.is_fulfilled %}
+                            <td class="has-text-right is-vcentered has-text-grey">
+                                {% if row.returned_qty > 0 %}
+                                    {{ row.returned_qty|floatformat:"-3" }}
+                                    <span class="is-size-7">{{ row.item.material.unit }}</span>
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+                        {% endif %}
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if request_returns %}
+    <div class="box mb-5">
+        <h2 class="title is-5 mb-4">Devoluções Vinculadas ({{ request_returns|length }})</h2>
+        <div class="table-container">
+            <table class="table is-fullwidth is-hoverable">
+                <thead>
+                    <tr>
+                        <th>Devolução / Data</th>
+                        <th>Status</th>
+                        <th>Itens Devolvidos</th>
+                        <th class="has-text-right">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for ret in request_returns %}
+                        <tr {% if ret.is_cancelled %}style="opacity: 0.65;"{% endif %}>
+                            <td class="is-vcentered is-size-7">
+                                <p class="has-text-weight-semibold has-text-dark">#{{ ret.pk }} · {{ ret.document_number }}</p>
+                                <p class="has-text-grey">{{ ret.created_at|date:"d/m/Y H:i" }} · {{ ret.created_by.username }}</p>
+                            </td>
+                            <td class="is-vcentered">
+                                {% if ret.is_cancelled %}
+                                    <span class="tag is-danger is-light">Cancelada</span>
+                                {% else %}
+                                    <span class="tag is-info is-light">Confirmada</span>
+                                {% endif %}
+                            </td>
+                            <td class="is-vcentered is-size-7">
+                                {% for ritem in ret.items.all %}
+                                    <p>{{ ritem.material.name }} (+{{ ritem.quantity|floatformat:"-3" }} {{ ritem.material.unit }})</p>
+                                {% endfor %}
+                            </td>
+                            <td class="has-text-right is-vcentered">
+                                {% if perms.core.access_movimentacoes_page %}
+                                    <a href="{% url 'inventory:movement_detail' ret.pk %}" class="button is-light is-small">
+                                        Ver movimentação
+                                    </a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endif %}
+
+{% if material_request.is_pending %}
+    <div class="box">
+        <div class="level is-mobile">
+            <div class="level-left">
+                <div>
+                    <p class="has-text-weight-semibold has-text-danger">Cancelar pedido pendente</p>
+                    <p class="is-size-7 has-text-grey">O pedido será cancelado e removido da fila de atendimento.</p>
+                </div>
+            </div>
+            <div class="level-right">
+                <form method="post" action="{% url 'inventory:request_cancel' material_request.pk %}" onsubmit="return confirm('Confirma o cancelamento deste pedido?');">
+                    {% csrf_token %}
+                    <button type="submit" class="button is-danger is-light is-small">
+                        Cancelar pedido
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+{% endif %}
+{% endblock %}

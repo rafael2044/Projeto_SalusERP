@@ -1,0 +1,323 @@
+{% extends 'base.html' %}
+
+{% block title %}Comprovante #{{ movement.pk }} · Impressão{% endblock %}
+
+{% block extra_css %}
+<style>
+    .print-sheet {
+        max-width: 920px;
+        margin: 0 auto;
+    }
+    .signature-line {
+        border-top: 1px solid #4a5568;
+        margin-top: 3.2rem;
+        padding-top: 0.4rem;
+        text-align: center;
+        font-size: 0.8rem;
+        color: #4a5568;
+    }
+    @media print {
+        .no-print { display: none !important; }
+        main.section { padding: 0 !important; }
+        .container, .print-sheet { max-width: 100% !important; width: 100% !important; margin: 0 !important; }
+        .box { box-shadow: none !important; border: 1px solid #d1d5db !important; }
+        body { font-size: 11px !important; }
+        table.table th, table.table td { padding: 0.35rem 0.45rem !important; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="print-sheet">
+    <div class="level mb-4 no-print">
+        <div class="level-left">
+            <a href="{% url 'inventory:movement_detail' movement.pk %}" class="button is-light">
+                Voltar à movimentação
+            </a>
+        </div>
+        <div class="level-right">
+            <button type="button" class="button is-link" onclick="window.print()">
+                Imprimir comprovante
+            </button>
+        </div>
+    </div>
+
+    <div class="box p-5">
+        {# Cabeçalho dinâmico conforme tipo e subtipo #}
+        <div class="is-flex is-justify-content-space-between is-align-items-flex-start mb-4" style="border-bottom: 2px solid #1f2937; padding-bottom: 0.75rem;">
+            <div>
+                <h1 class="title is-4 mb-1">
+                    {% if movement.movement_type == 'ENTRY' %}
+                        COMPROVANTE DE ENTRADA DE MATERIAIS #{{ movement.pk }}
+                    {% elif movement.movement_type == 'EXIT' %}
+                        COMPROVANTE DE SAÍDA DE MATERIAIS #{{ movement.pk }}
+                    {% elif movement.movement_type == 'TRANSFER' %}
+                        COMPROVANTE DE TRANSFERÊNCIA DE MATERIAIS #{{ movement.pk }}
+                    {% elif movement.movement_type == 'RETURN' %}
+                        COMPROVANTE DE DEVOLUÇÃO DE MATERIAIS #{{ movement.pk }}
+                    {% else %}
+                        COMPROVANTE DE AJUSTE DE INVENTÁRIO #{{ movement.pk }}
+                    {% endif %}
+                </h1>
+                <p class="is-size-7 has-text-grey">
+                    {% if movement.movement_type == 'ENTRY' %}
+                        Natureza: <strong>{{ movement.get_entry_type_display|default:"Sem Pedido" }}</strong>
+                        {% if movement.purchase_order %} · Pedido de Compra #{{ movement.purchase_order.pk }}{% endif %}
+                        {% if movement.source_movement %} · Devolução do Empréstimo #{{ movement.source_movement.pk }}{% endif %}
+                    {% elif movement.movement_type == 'EXIT' %}
+                        Modalidade: <strong>{{ movement.get_exit_type_display|default:"Setor / Centro de Custo" }}</strong>
+                        {% if movement.fulfillment_request %} · Atendimento do Pedido #{{ movement.fulfillment_request.pk }}{% endif %}
+                    {% elif movement.movement_type == 'TRANSFER' %}
+                        Transferência interna entre almoxarifados
+                        {% if movement.fulfillment_request %} · Pedido #{{ movement.fulfillment_request.pk }}{% endif %}
+                    {% elif movement.movement_type == 'RETURN' %}
+                        Retorno de material ao estoque
+                        {% if movement.source_movement %} · Ref. Saída #{{ movement.source_movement.pk }}{% endif %}
+                        {% if movement.source_request %} · Ref. Pedido #{{ movement.source_request.pk }}{% endif %}
+                    {% else %}
+                        {% if movement.inventory_count %}Ref. Inventário #{{ movement.inventory_count.pk }}{% else %}Ajuste de estoque{% endif %}
+                    {% endif %}
+                </p>
+            </div>
+            <div class="has-text-right is-size-7">
+                <div><strong>Data/Hora:</strong> {{ movement.created_at|date:"d/m/Y H:i" }}</div>
+                <div><strong>Status:</strong> {{ movement.get_status_display }}</div>
+                <div><strong>Registrado por:</strong> {{ movement.created_by.get_full_name|default:movement.created_by.username }}</div>
+            </div>
+        </div>
+
+        {% if movement.is_cancelled %}
+            <div class="notification is-danger is-light py-2 px-3 mb-4 is-size-7">
+                <strong>MOVIMENTAÇÃO CANCELADA</strong> em {{ movement.cancelled_at|date:"d/m/Y H:i" }}
+                {% if movement.cancelled_by %}por {{ movement.cancelled_by.get_full_name|default:movement.cancelled_by.username }}{% endif %}.
+                {% if movement.cancellation_reason %}Motivo: {{ movement.cancellation_reason }}{% endif %}
+            </div>
+        {% endif %}
+
+        {# Metadados da operação #}
+        <div class="columns is-multiline is-size-7 mb-4">
+            {% if movement.movement_type == 'ENTRY' %}
+                <div class="column is-6">
+                    {% if movement.supplier %}
+                        <div><strong>Fornecedor / Parceiro:</strong> {{ movement.supplier.name }}{% if movement.supplier.document %} ({{ movement.supplier.document }}){% endif %}</div>
+                    {% endif %}
+                    <div><strong>Almoxarifado de Destino:</strong> {{ movement.destination_warehouse.name }}</div>
+                </div>
+                <div class="column is-6">
+                    {% if movement.invoice %}
+                        <div>
+                            <strong>Nota Fiscal / Doc.:</strong> {{ movement.invoice.number }}
+                            {% if movement.invoice.series %}(Série {{ movement.invoice.series }}){% endif %}
+                        </div>
+                        {% if movement.invoice.issue_date %}
+                            <div><strong>Data da Nota:</strong> {{ movement.invoice.issue_date|date:"d/m/Y" }}</div>
+                        {% endif %}
+                        {% if movement.invoice.received_date %}
+                            <div><strong>Data de Recebimento:</strong> {{ movement.invoice.received_date|date:"d/m/Y" }}</div>
+                        {% endif %}
+                    {% elif movement.document_number %}
+                        <div><strong>Documento:</strong> {{ movement.document_number }}</div>
+                    {% endif %}
+                </div>
+
+            {% elif movement.movement_type == 'EXIT' %}
+                <div class="column is-6">
+                    <div><strong>Almoxarifado de Origem:</strong> {{ movement.source_warehouse.name }}</div>
+                    {% if movement.cost_center %}
+                        <div><strong>Setor / Centro de Custo:</strong> {{ movement.cost_center }}</div>
+                    {% endif %}
+                    {% if movement.collaborator %}
+                        <div><strong>Colaborador:</strong> {{ movement.collaborator.get_full_name|default:movement.collaborator.username }}</div>
+                    {% endif %}
+                    {% if movement.supplier %}
+                        <div><strong>Empresa / Parceiro:</strong> {{ movement.supplier.name }}</div>
+                    {% endif %}
+                </div>
+                <div class="column is-6">
+                    {% if movement.recipient %}
+                        <div><strong>Retirado por:</strong> {{ movement.recipient }}</div>
+                    {% endif %}
+                    {% if movement.expected_return_date %}
+                        <div><strong>Previsão de Devolução:</strong> {{ movement.expected_return_date|date:"d/m/Y" }}</div>
+                    {% endif %}
+                    {% if movement.document_number %}
+                        <div><strong>Documento:</strong> {{ movement.document_number }}</div>
+                    {% endif %}
+                </div>
+
+            {% elif movement.movement_type == 'TRANSFER' %}
+                <div class="column is-6">
+                    <div><strong>Almoxarifado de Origem:</strong> {{ movement.source_warehouse.name }}</div>
+                    <div><strong>Almoxarifado de Destino:</strong> {{ movement.destination_warehouse.name }}</div>
+                </div>
+                <div class="column is-6">
+                    {% if movement.document_number %}
+                        <div><strong>Documento:</strong> {{ movement.document_number }}</div>
+                    {% endif %}
+                </div>
+
+            {% else %}
+                <div class="column is-6">
+                    {% if movement.source_warehouse %}
+                        <div><strong>Almoxarifado de Origem:</strong> {{ movement.source_warehouse.name }}</div>
+                    {% endif %}
+                    {% if movement.destination_warehouse %}
+                        <div><strong>Almoxarifado de Destino:</strong> {{ movement.destination_warehouse.name }}</div>
+                    {% endif %}
+                    {% if movement.cost_center %}
+                        <div><strong>Setor / Centro de Custo:</strong> {{ movement.cost_center }}</div>
+                    {% endif %}
+                </div>
+                <div class="column is-6">
+                    {% if movement.recipient %}
+                        <div><strong>Responsável:</strong> {{ movement.recipient }}</div>
+                    {% endif %}
+                    {% if movement.document_number %}
+                        <div><strong>Documento:</strong> {{ movement.document_number }}</div>
+                    {% endif %}
+                </div>
+            {% endif %}
+
+            {% if movement.notes %}
+                <div class="column is-12 pt-1">
+                    <strong>Observações:</strong> {{ movement.notes }}
+                </div>
+            {% endif %}
+        </div>
+
+        {# Tabela de itens #}
+        <table class="table is-fullwidth is-bordered is-narrow is-size-7">
+            <thead>
+                <tr>
+                    <th style="width: 36px;">#</th>
+                    <th>Material / SKU</th>
+                    <th>Lote / Validade</th>
+                    {% if has_any_conversion %}
+                        <th class="has-text-right">Embalagem</th>
+                    {% endif %}
+                    <th class="has-text-right">Quantidade</th>
+                    <th class="has-text-right">Custo Unit.</th>
+                    <th class="has-text-right">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in items %}
+                    <tr>
+                        <td>{{ forloop.counter }}</td>
+                        <td>
+                            <strong>{{ item.material.name }}</strong>
+                            {% if item.material.sku %} <span class="has-text-grey">({{ item.material.sku }})</span>{% endif %}
+                        </td>
+                        <td>
+                            {% if item.batch_number %}Lote {{ item.batch_number }}{% endif %}
+                            {% if item.expiration_date %}{% if item.batch_number %} · {% endif %}Val. {{ item.expiration_date|date:"d/m/Y" }}{% endif %}
+                            {% if not item.batch_number and not item.expiration_date %}—{% endif %}
+                        </td>
+                        {% if has_any_conversion %}
+                            <td class="has-text-right">
+                                {% if item.has_unit_conversion %}
+                                    {{ item.entry_quantity|floatformat:"-3" }} {{ item.entry_unit.code }} (×{{ item.conversion_factor|floatformat:"-3" }})
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+                        {% endif %}
+                        <td class="has-text-right">
+                            <strong>{{ item.quantity|floatformat:"-3" }}</strong> {{ item.material.unit.code }}
+                        </td>
+                        <td class="has-text-right">R$ {{ item.unit_cost|floatformat:2 }}</td>
+                        <td class="has-text-right">R$ {{ item.total_cost|floatformat:2 }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                {% if movement.invoice and movement.invoice.freight or movement.invoice and movement.invoice.discount %}
+                    <tr>
+                        <th colspan="{% if has_any_conversion %}6{% else %}5{% endif %}" class="has-text-right">Subtotal dos Itens</th>
+                        <th class="has-text-right">R$ {{ movement.invoice.products_total|floatformat:2 }}</th>
+                    </tr>
+                    {% if movement.invoice.freight %}
+                        <tr>
+                            <th colspan="{% if has_any_conversion %}6{% else %}5{% endif %}" class="has-text-right">Frete</th>
+                            <th class="has-text-right">R$ {{ movement.invoice.freight|floatformat:2 }}</th>
+                        </tr>
+                    {% endif %}
+                    {% if movement.invoice.discount %}
+                        <tr>
+                            <th colspan="{% if has_any_conversion %}6{% else %}5{% endif %}" class="has-text-right">Desconto</th>
+                            <th class="has-text-right">- R$ {{ movement.invoice.discount|floatformat:2 }}</th>
+                        </tr>
+                    {% endif %}
+                {% endif %}
+                <tr>
+                    <th colspan="{% if has_any_conversion %}6{% else %}5{% endif %}" class="has-text-right">VALOR TOTAL</th>
+                    <th class="has-text-right">R$ {{ movement.total_cost|floatformat:2 }}</th>
+                </tr>
+            </tfoot>
+        </table>
+
+        {% if asset_movements %}
+            <div class="mt-4 is-size-7">
+                <strong>Patrimônios / Nº de Série de T.I. vinculados:</strong>
+                <ul class="mt-1" style="list-style: disc; margin-left: 1.25rem;">
+                    {% for am in asset_movements %}
+                        <li>{{ am.asset.it_profile.material.name }} — <strong>{{ am.asset }}</strong></li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+
+        {% if movement.movement_type == 'EXIT' and movement.exit_type == 'LOAN' %}
+            <p class="is-size-7 has-text-grey mt-4">
+                Declaro ter recebido os materiais acima em regime de <strong>empréstimo</strong>, comprometendo-me a devolvê-los em perfeitas condições
+                {% if movement.expected_return_date %}até a data prevista de <strong>{{ movement.expected_return_date|date:"d/m/Y" }}</strong>{% endif %}.
+            </p>
+        {% endif %}
+
+        {# Assinaturas conforme tipo da operação #}
+        <div class="columns mt-6">
+            {% if movement.movement_type == 'ENTRY' %}
+                <div class="column is-6">
+                    <div class="signature-line">
+                        Conferente / Almoxarife<br>
+                        <span class="is-size-7">{{ movement.created_by.get_full_name|default:movement.created_by.username }}</span>
+                    </div>
+                </div>
+                <div class="column is-6">
+                    <div class="signature-line">
+                        Entregador / Fornecedor
+                        {% if movement.supplier %}<br><span class="is-size-7">{{ movement.supplier.name }}</span>{% endif %}
+                    </div>
+                </div>
+            {% elif movement.movement_type == 'TRANSFER' %}
+                <div class="column is-6">
+                    <div class="signature-line">
+                        Responsável — Origem ({{ movement.source_warehouse.name }})
+                    </div>
+                </div>
+                <div class="column is-6">
+                    <div class="signature-line">
+                        Responsável — Destino ({{ movement.destination_warehouse.name }})
+                    </div>
+                </div>
+            {% else %}
+                <div class="column is-6">
+                    <div class="signature-line">
+                        Responsável pelo Almoxarifado<br>
+                        <span class="is-size-7">{{ movement.created_by.get_full_name|default:movement.created_by.username }}</span>
+                    </div>
+                </div>
+                <div class="column is-6">
+                    <div class="signature-line">
+                        Recebedor / Responsável
+                        {% if movement.collaborator %}<br><span class="is-size-7">{{ movement.collaborator.get_full_name|default:movement.collaborator.username }}</span>
+                        {% elif movement.recipient %}<br><span class="is-size-7">{{ movement.recipient }}</span>
+                        {% elif movement.supplier %}<br><span class="is-size-7">{{ movement.supplier.name }}</span>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,513 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard · SalusERP{% endblock %}
+
+{% block content %}
+<div class="level mb-5">
+    <div class="level-left">
+        <div>
+            <h1 class="title is-3 mb-1">Dashboard</h1>
+            <p class="subtitle is-6 has-text-grey">
+                Olá, {{ user.get_full_name|default:user.username }}. Visão geral do estoque em {{ today|date:"d/m/Y" }}.
+            </p>
+        </div>
+    </div>
+    <div class="level-right">
+        {% if perms.inventory.add_stockmovement %}
+            <div class="buttons">
+                {% if perms.core.access_entrada_materiais_page %}
+                    <a href="{% url 'inventory:entry' %}" class="button is-success">
+                        + Nova entrada
+                    </a>
+                {% endif %}
+                {% if perms.core.access_saida_materiais_page %}
+                    <a href="{% url 'inventory:exit' %}" class="button is-warning is-light">
+                        - Nova saída
+                    </a>
+                {% endif %}
+                {% if perms.core.access_transferencia_materiais_page %}
+                    <a href="{% url 'inventory:transfer' %}" class="button is-link is-light">
+                        Transferir estoque
+                    </a>
+                {% endif %}
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+{% include 'inventory/_inventory_lock_banner.html' %}
+
+{# Faixa de Alertas Operacionais Acionáveis #}
+{% if has_alerts %}
+    <div class="box py-3 px-4 mb-5">
+        <div class="is-flex is-align-items-center is-flex-wrap-wrap" style="gap: 0.6rem;">
+            <span class="is-size-7 has-text-weight-semibold has-text-grey-dark mr-1">Atenção:</span>
+
+            {% if expired_batches_count > 0 and perms.core.access_saldos_page %}
+                <a href="{% url 'inventory:balance_list' %}?expiration=expired" class="alert-pill has-background-danger-light has-text-danger-dark">
+                    <span>●</span>
+                    <span>{{ expired_batches_count }} lote{% if expired_batches_count != 1 %}s{% endif %} vencido{% if expired_batches_count != 1 %}s{% endif %}</span>
+                </a>
+            {% endif %}
+
+            {% if expiring_30_count > 0 and perms.core.access_saldos_page %}
+                <a href="{% url 'inventory:balance_list' %}?expiration=expiring_30" class="alert-pill has-background-warning-light has-text-warning-dark">
+                    <span>●</span>
+                    <span>{{ expiring_30_count }} a vencer em 30d</span>
+                </a>
+            {% endif %}
+
+            {% if low_stock_count > 0 and perms.core.access_materiais_page %}
+                <a href="#card-low-stock" class="alert-pill has-background-danger-light has-text-danger-dark">
+                    <span>●</span>
+                    <span>{{ low_stock_count }} abaixo do mínimo</span>
+                </a>
+            {% endif %}
+
+            {% if overdue_loans_count > 0 and perms.core.access_emprestimos_page %}
+                <a href="{% url 'inventory:loan_list' %}?loan_status=OVERDUE" class="alert-pill has-background-danger-light has-text-danger-dark">
+                    <span>●</span>
+                    <span>{{ overdue_loans_count }} empréstimo{% if overdue_loans_count != 1 %}s{% endif %} em atraso</span>
+                </a>
+            {% endif %}
+
+            {% if pending_requests_count > 0 and perms.core.access_atendimento_pedidos_page %}
+                <a href="{% url 'inventory:fulfillment_list' %}" class="alert-pill has-background-info-light has-text-info-dark">
+                    <span>●</span>
+                    <span>{{ pending_requests_count }} pedido{% if pending_requests_count != 1 %}s{% endif %} para atender</span>
+                </a>
+            {% endif %}
+
+            {% if open_purchase_orders_count > 0 and perms.core.access_pedidos_compra_page %}
+                <a href="{% url 'inventory:purchase_order_list' %}?status=OPEN" class="alert-pill has-background-link-light has-text-link-dark">
+                    <span>●</span>
+                    <span>{{ open_purchase_orders_count }} compra{% if open_purchase_orders_count != 1 %}s{% endif %} em aberto</span>
+                </a>
+            {% endif %}
+        </div>
+    </div>
+{% endif %}
+
+{# KPIs Executivos #}
+<div class="columns is-multiline mb-5">
+    <div class="column is-12-mobile is-6-tablet is-3-desktop">
+        <a href="{% if perms.core.access_saldos_page %}{% url 'inventory:balance_list' %}{% else %}#{% endif %}" class="box is-block kpi-card">
+            <p class="heading has-text-grey">Valor em Estoque</p>
+            <p class="title is-4 mb-1">R$ {{ total_inventory_value|floatformat:2 }}</p>
+            <p class="is-size-7 has-text-grey">
+                {{ materials_count }} materiais · {{ warehouses_count }} almoxarifados
+            </p>
+        </a>
+    </div>
+
+    <div class="column is-12-mobile is-6-tablet is-3-desktop">
+        <a href="{% if perms.core.access_movimentacoes_page %}{% url 'inventory:movement_list' %}{% else %}#{% endif %}" class="box is-block kpi-card is-kpi-success">
+            <p class="heading has-text-grey">Fluxo no Mês</p>
+            <p class="title is-4 mb-1">
+                <span class="has-text-success">+{{ month_entries_count }}</span>
+                <span class="has-text-grey-light is-size-5">/</span>
+                <span class="has-text-warning-dark">-{{ month_exits_count }}</span>
+            </p>
+            <p class="is-size-7 has-text-grey">
+                Entradas R$ {{ month_entries_value|floatformat:2 }} · Saídas R$ {{ month_exits_value|floatformat:2 }}
+            </p>
+        </a>
+    </div>
+
+    <div class="column is-12-mobile is-6-tablet is-3-desktop">
+        <a href="{% if perms.core.access_atendimento_pedidos_page %}{% url 'inventory:fulfillment_list' %}{% elif perms.core.access_pedidos_page %}{% url 'inventory:request_list' %}{% else %}#{% endif %}" class="box is-block kpi-card is-kpi-info">
+            <p class="heading has-text-grey">Pedidos & Compras</p>
+            <p class="title is-4 mb-1">{{ pending_requests_count }} <span class="is-size-6 has-text-grey has-text-weight-normal">internos</span></p>
+            <p class="is-size-7 has-text-grey">
+                {{ open_purchase_orders_count }} pedidos de compra · {{ open_loans_count }} empréstimos abertos
+            </p>
+        </a>
+    </div>
+
+    <div class="column is-12-mobile is-6-tablet is-3-desktop">
+        <a href="{% if perms.core.access_saldos_page %}{% url 'inventory:balance_list' %}?expiration=expiring_30{% else %}#{% endif %}" class="box is-block kpi-card {% if low_stock_count > 0 or expired_batches_count > 0 %}is-kpi-danger{% else %}is-kpi-success{% endif %}">
+            <p class="heading has-text-grey">Saúde do Estoque</p>
+            <p class="title is-4 mb-1 {% if low_stock_count > 0 %}has-text-danger{% else %}has-text-success{% endif %}">
+                {{ low_stock_count }} <span class="is-size-6 has-text-grey has-text-weight-normal">abaixo do mín.</span>
+            </p>
+            <p class="is-size-7 has-text-grey">
+                {{ expired_batches_count }} vencidos · {{ expiring_30_count }} a vencer (30d)
+            </p>
+        </a>
+    </div>
+</div>
+
+{# Gráficos Interativos (Chart.js) #}
+<div class="columns is-multiline mb-5">
+    <div class="column is-12-tablet is-7-desktop">
+        <div class="box" style="height: 100%;">
+            <div class="is-flex is-justify-content-space-between is-align-items-center mb-3">
+                <div>
+                    <h2 class="title is-6 mb-0">Entradas × Saídas (Últimos 6 meses)</h2>
+                    <p class="is-size-7 has-text-grey">Valor total movimentado por mês (R$)</p>
+                </div>
+                {% if perms.core.access_relatorios_page %}
+                    <a href="{% url 'inventory:reports' %}" class="is-size-7 has-text-link">Relatórios →</a>
+                {% endif %}
+            </div>
+            <div class="chart-container">
+                <canvas id="chart-monthly-flow"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="column is-12-tablet is-5-desktop">
+        <div class="box" style="height: 100%;">
+            <div class="mb-3">
+                <h2 class="title is-6 mb-0">Valor em Estoque por Categoria</h2>
+                <p class="is-size-7 has-text-grey">Distribuição do capital imobilizado (R$)</p>
+            </div>
+            {% if dashboard_charts.by_category.values %}
+                <div class="chart-container">
+                    <canvas id="chart-by-category"></canvas>
+                </div>
+            {% else %}
+                <div class="has-text-centered py-6">
+                    <p class="is-size-7 has-text-grey">Sem saldo em estoque para exibir gráfico por categoria.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="column is-12">
+        <div class="box">
+            <div class="is-flex is-justify-content-space-between is-align-items-center mb-3">
+                <div>
+                    <h2 class="title is-6 mb-0">Valor em Estoque por Almoxarifado</h2>
+                    <p class="is-size-7 has-text-grey">Comparativo de valor total estocado em cada unidade (R$)</p>
+                </div>
+                {% if perms.core.access_saldos_page %}
+                    <a href="{% url 'inventory:balance_list' %}" class="is-size-7 has-text-link">Consultar saldos →</a>
+                {% endif %}
+            </div>
+            {% if dashboard_charts.by_warehouse.values %}
+                <div style="position: relative; height: 220px; width: 100%;">
+                    <canvas id="chart-by-warehouse"></canvas>
+                </div>
+            {% else %}
+                <div class="has-text-centered py-5">
+                    <p class="is-size-7 has-text-grey">Sem saldo em estoque para exibir gráfico por almoxarifado.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{# Painel Inferior: Últimas Movimentações + Atenção Rápida #}
+<div class="columns is-multiline">
+    <div class="column is-12-tablet is-7-desktop">
+        <div class="box" style="height: 100%;">
+            <div class="level mb-4">
+                <div class="level-left">
+                    <div>
+                        <h2 class="title is-5 mb-1">Últimas Movimentações</h2>
+                        <p class="is-size-7 has-text-grey">Registros mais recentes no estoque</p>
+                    </div>
+                </div>
+                {% if perms.core.access_movimentacoes_page %}
+                    <div class="level-right">
+                        <a href="{% url 'inventory:movement_list' %}" class="is-size-7 has-text-link">Ver todas →</a>
+                    </div>
+                {% endif %}
+            </div>
+
+            {% if recent_movements %}
+                <div class="table-container">
+                    <table class="table is-fullwidth is-hoverable is-narrow">
+                        <thead>
+                            <tr>
+                                <th># / Data</th>
+                                <th>Tipo</th>
+                                <th>Origem / Destino</th>
+                                <th class="has-text-right">Valor</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for mov in recent_movements %}
+                                <tr {% if mov.is_cancelled %}style="opacity: 0.6;"{% endif %}>
+                                    <td class="is-size-7 has-text-grey">
+                                        <span class="has-text-weight-semibold has-text-dark">#{{ mov.pk }}</span>
+                                        <div>{{ mov.created_at|date:"d/m/Y H:i" }}</div>
+                                    </td>
+                                    <td class="is-vcentered">
+                                        {% if mov.movement_type == 'ENTRY' %}
+                                            <span class="tag is-success is-light">Entrada</span>
+                                        {% elif mov.movement_type == 'EXIT' %}
+                                            <span class="tag is-warning is-light">Saída</span>
+                                        {% elif mov.movement_type == 'RETURN' %}
+                                            <span class="tag is-info is-light">Devolução</span>
+                                        {% elif mov.movement_type == 'ADJUSTMENT' %}
+                                            <span class="tag is-primary is-light">Ajuste</span>
+                                        {% else %}
+                                            <span class="tag is-link is-light">Transferência</span>
+                                        {% endif %}
+                                        {% if mov.is_cancelled %}
+                                            <span class="tag is-danger is-light">Cancelada</span>
+                                        {% endif %}
+                                    </td>
+                                    <td class="is-size-7 is-vcentered">
+                                        {% if mov.movement_type == 'ENTRY' %}
+                                            {% if mov.supplier %}{{ mov.supplier.name }} → {% endif %}<strong>{{ mov.destination_warehouse.name }}</strong>
+                                        {% elif mov.movement_type == 'EXIT' %}
+                                            <strong>{{ mov.source_warehouse.name }}</strong>
+                                            {% if mov.cost_center %} → {{ mov.cost_center.name }}
+                                            {% elif mov.collaborator %} → {{ mov.collaborator.get_full_name|default:mov.collaborator.username }}
+                                            {% elif mov.supplier %} → {{ mov.supplier.name }}
+                                            {% elif mov.recipient %} → {{ mov.recipient }}
+                                            {% endif %}
+                                        {% elif mov.movement_type == 'RETURN' %}
+                                            {% if mov.cost_center %}{{ mov.cost_center.name }} → {% endif %}<strong>{{ mov.destination_warehouse.name }}</strong>
+                                        {% elif mov.movement_type == 'ADJUSTMENT' %}
+                                            {% if mov.destination_warehouse %}Sobra em <strong>{{ mov.destination_warehouse.name }}</strong>{% elif mov.source_warehouse %}Falta em <strong>{{ mov.source_warehouse.name }}</strong>{% endif %}
+                                        {% else %}
+                                            {{ mov.source_warehouse.name }} → <strong>{{ mov.destination_warehouse.name }}</strong>
+                                        {% endif %}
+                                    </td>
+                                    <td class="has-text-right is-size-7 is-vcentered has-text-weight-medium">
+                                        R$ {{ mov.total_cost|floatformat:2 }}
+                                    </td>
+                                    <td class="has-text-right is-vcentered">
+                                        <a href="{% url 'inventory:movement_detail' mov.pk %}" class="is-size-7 has-text-link">Ver →</a>
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="has-text-grey is-size-7 py-4">
+                    Nenhuma movimentação registrada ainda.
+                </p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="column is-12-tablet is-5-desktop">
+        <div class="box mb-4" id="card-low-stock">
+            <div class="is-flex is-justify-content-space-between is-align-items-center mb-3">
+                <h2 class="title is-6 mb-0">Estoque Crítico (Abaixo do Mínimo)</h2>
+                <span class="tag {% if low_stock_count > 0 %}is-danger is-light{% else %}is-success is-light{% endif %}">
+                    {{ low_stock_count }}
+                </span>
+            </div>
+            {% if low_stock_items %}
+                {% for row in low_stock_items %}
+                    <div class="mb-3">
+                        <div class="is-flex is-justify-content-space-between is-size-7 mb-1">
+                            <a href="{% url 'materials:detail' row.material.pk %}" class="has-text-weight-medium has-text-dark">
+                                {{ row.material.name }}
+                            </a>
+                            <span class="has-text-danger has-text-weight-semibold">
+                                {{ row.current_stock|floatformat:"-3" }} / {{ row.minimum_stock|floatformat:"-3" }} {{ row.material.unit.code }}
+                            </span>
+                        </div>
+                        <progress class="progress is-danger is-small mb-0" value="{{ row.pct }}" max="100"></progress>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <p class="is-size-7 has-text-grey">Todos os materiais estão acima do estoque mínimo configurado.</p>
+            {% endif %}
+        </div>
+
+        <div class="box">
+            <div class="is-flex is-justify-content-space-between is-align-items-center mb-3">
+                <h2 class="title is-6 mb-0">Próximos Vencimentos (30 dias)</h2>
+                {% if perms.core.access_saldos_page %}
+                    <a href="{% url 'inventory:balance_list' %}?expiration=expiring_30" class="is-size-7 has-text-link">Ver todos →</a>
+                {% endif %}
+            </div>
+            {% if expiring_batches %}
+                {% for bal in expiring_batches %}
+                    <div class="is-flex is-justify-content-space-between is-align-items-center py-2" style="border-bottom: 1px solid #f1f5f9;">
+                        <div class="is-size-7">
+                            <p class="has-text-weight-medium has-text-dark">{{ bal.material.name }}</p>
+                            <p class="has-text-grey">
+                                {{ bal.warehouse.name }}{% if bal.batch_number %} · Lote {{ bal.batch_number }}{% endif %} · {{ bal.quantity|floatformat:"-3" }} {{ bal.material.unit.code }}
+                            </p>
+                        </div>
+                        <span class="tag {% if bal.expiration_date < today %}is-danger is-light{% else %}is-warning is-light{% endif %} is-small">
+                            {{ bal.expiration_date|date:"d/m/Y" }}
+                        </span>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <p class="is-size-7 has-text-grey">Nenhum lote vencido ou próximo do vencimento nos próximos 30 dias.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{{ dashboard_charts|json_script:"dashboard-charts-data" }}
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    if (typeof Chart === 'undefined') return;
+    const dataEl = document.getElementById('dashboard-charts-data');
+    if (!dataEl) return;
+
+    const chartsData = JSON.parse(dataEl.textContent);
+    const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+    const isDarkTheme = () => document.documentElement.getAttribute('data-theme') === 'dark';
+    const gridColor = () => (isDarkTheme() ? '#1e293b' : '#f1f5f9');
+    const tickColor = () => (isDarkTheme() ? '#cbd5e1' : '#64748b');
+
+    const chartInstances = [];
+
+    const palette = [
+        '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6',
+        '#ec4899', '#06b6d4', '#64748b', '#ef4444',
+    ];
+
+    // 1. Entradas x Saídas (Últimos 6 meses)
+    const monthlyCtx = document.getElementById('chart-monthly-flow');
+    if (monthlyCtx && chartsData.monthly_flow) {
+        chartInstances.push(new Chart(monthlyCtx, {
+            type: 'bar',
+            data: {
+                labels: chartsData.monthly_flow.labels,
+                datasets: [
+                    {
+                        label: 'Entradas (R$)',
+                        data: chartsData.monthly_flow.entries,
+                        backgroundColor: 'rgba(34, 197, 94, 0.78)',
+                        borderRadius: 6,
+                        maxBarThickness: 28,
+                    },
+                    {
+                        label: 'Saídas (R$)',
+                        data: chartsData.monthly_flow.exits,
+                        backgroundColor: 'rgba(245, 158, 11, 0.82)',
+                        borderRadius: 6,
+                        maxBarThickness: 28,
+                    },
+                ],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom', labels: { boxWidth: 12, usePointStyle: true, color: tickColor() } },
+                    tooltip: {
+                        callbacks: {
+                            label: (ctx) => `${ctx.dataset.label}: ${brl.format(ctx.parsed.y || 0)}`,
+                        },
+                    },
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: { color: gridColor() },
+                        ticks: { color: tickColor(), callback: (val) => brl.format(val) },
+                    },
+                    x: { grid: { display: false }, ticks: { color: tickColor() } },
+                },
+            },
+        }));
+    }
+
+    // 2. Valor em Estoque por Categoria (Doughnut)
+    const catCtx = document.getElementById('chart-by-category');
+    if (catCtx && chartsData.by_category && chartsData.by_category.values.length > 0) {
+        chartInstances.push(new Chart(catCtx, {
+            type: 'doughnut',
+            data: {
+                labels: chartsData.by_category.labels,
+                datasets: [
+                    {
+                        data: chartsData.by_category.values,
+                        backgroundColor: palette,
+                        borderWidth: 2,
+                        borderColor: isDarkTheme() ? '#111827' : '#ffffff',
+                    },
+                ],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '62%',
+                plugins: {
+                    legend: { position: 'right', labels: { boxWidth: 12, usePointStyle: true, font: { size: 11 }, color: tickColor() } },
+                    tooltip: {
+                        callbacks: {
+                            label: (ctx) => `${ctx.label}: ${brl.format(ctx.parsed || 0)}`,
+                        },
+                    },
+                },
+            },
+        }));
+    }
+
+    // 3. Valor em Estoque por Almoxarifado (Barras Horizontais)
+    const whCtx = document.getElementById('chart-by-warehouse');
+    if (whCtx && chartsData.by_warehouse && chartsData.by_warehouse.values.length > 0) {
+        chartInstances.push(new Chart(whCtx, {
+            type: 'bar',
+            data: {
+                labels: chartsData.by_warehouse.labels,
+                datasets: [
+                    {
+                        label: 'Valor em Estoque (R$)',
+                        data: chartsData.by_warehouse.values,
+                        backgroundColor: 'rgba(59, 130, 246, 0.8)',
+                        borderRadius: 6,
+                        maxBarThickness: 24,
+                    },
+                ],
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: (ctx) => brl.format(ctx.parsed.x || 0),
+                        },
+                    },
+                },
+                scales: {
+                    x: {
+                        beginAtZero: true,
+                        grid: { color: gridColor() },
+                        ticks: { color: tickColor(), callback: (val) => brl.format(val) },
+                    },
+                    y: { grid: { display: false }, ticks: { color: tickColor() } },
+                },
+            },
+        }));
+    }
+
+    // Atualiza cores dos gráficos ao alternar o tema sem precisar recarregar a página
+    document.addEventListener('app:theme-changed', () => {
+        const gColor = gridColor();
+        const tColor = tickColor();
+        const bColor = isDarkTheme() ? '#111827' : '#ffffff';
+        chartInstances.forEach((chart) => {
+            if (chart.options.plugins?.legend?.labels) {
+                chart.options.plugins.legend.labels.color = tColor;
+            }
+            if (chart.options.scales) {
+                Object.values(chart.options.scales).forEach((scale) => {
+                    if (scale.ticks) scale.ticks.color = tColor;
+                    if (scale.grid && scale.grid.display !== false) scale.grid.color = gColor;
+                });
+            }
+            if (chart.config.type === 'doughnut' && chart.data.datasets[0]) {
+                chart.data.datasets[0].borderColor = bColor;
+            }
+            chart.update();
+        });
+    });
+});
+</script>
+{% endblock %}

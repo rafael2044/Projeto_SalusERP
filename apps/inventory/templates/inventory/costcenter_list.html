@@ -1,0 +1,167 @@
+{% extends 'base.html' %}
+{% load pagination_tags %}
+
+{% block title %}Setores / Centros de Custo · SalusERP{% endblock %}
+
+{% block content %}
+<div class="level mb-5">
+    <div class="level-left">
+        <div>
+            <h1 class="title is-3 mb-1">Setores / Centros de Custo</h1>
+            <p class="subtitle is-6 has-text-grey">
+                Cadastre os setores e centros de custo destinatários das saídas e futuros pedidos de estoque.
+            </p>
+        </div>
+    </div>
+    {% if perms.inventory.add_costcenter %}
+        <div class="level-right">
+            <a href="{% url 'inventory:costcenter_create' %}" class="button is-link">
+                Novo setor / centro de custo
+            </a>
+        </div>
+    {% endif %}
+</div>
+
+<div class="box mb-5">
+    <form method="get" class="columns is-vcentered is-variable is-2">
+        <div class="column is-6">
+            <div class="control">
+                <input
+                    class="input"
+                    type="text"
+                    name="q"
+                    value="{{ search_query }}"
+                    placeholder="Buscar por nome, código ou responsável..."
+                >
+            </div>
+        </div>
+        <div class="column is-3">
+            <div class="control">
+                <div class="select is-fullwidth">
+                    <select name="status" aria-label="Filtrar por status">
+                        <option value="" {% if not status_filter %}selected{% endif %}>Todos os status</option>
+                        <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Somente ativos</option>
+                        <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Somente inativos</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        <div class="column is-3">
+            <div class="buttons is-right">
+                <button type="submit" class="button is-link is-light">Filtrar</button>
+                {% if search_query or status_filter %}
+                    <a href="{% url 'inventory:costcenter_list' %}" class="button is-light">Limpar</a>
+                {% endif %}
+            </div>
+        </div>
+    </form>
+</div>
+
+<div class="box">
+    {% if cost_centers %}
+        <div class="table-container">
+            <table class="table is-fullwidth is-hoverable">
+                <thead>
+                    <tr>
+                        {% sort_th 'name' 'Setor / Centro de Custo' %}
+                        {% sort_th 'code' 'Código' %}
+                        {% sort_th 'responsible' 'Responsável' %}
+                        <th>Pedidos / Horários</th>
+                        {% sort_th 'exits' 'Saídas' %}
+                        {% sort_th 'status' 'Status' %}
+                        {% if perms.inventory.change_costcenter or perms.inventory.delete_costcenter %}
+                            <th class="has-text-right">Ações</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cc in cost_centers %}
+                        <tr>
+                            <td class="is-vcentered">
+                                <p class="has-text-weight-medium">{{ cc.name }}</p>
+                                {% if cc.description %}
+                                    <p class="is-size-7 has-text-grey">{{ cc.description|truncatechars:70 }}</p>
+                                {% endif %}
+                            </td>
+                            <td class="is-vcentered">
+                                {% if cc.code %}
+                                    <span class="tag is-info is-light">{{ cc.code }}</span>
+                                {% else %}
+                                    <span class="has-text-grey-light">—</span>
+                                {% endif %}
+                            </td>
+                            <td class="is-vcentered is-size-7">
+                                {{ cc.responsible|default:"—" }}
+                            </td>
+                            <td class="is-vcentered is-size-7">
+                                {% if not cc.allow_requests %}
+                                    <span class="tag is-danger is-light">Pedidos bloqueados</span>
+                                {% elif cc.request_windows.all %}
+                                    <span class="tag is-info is-light" title="{{ cc.get_request_schedule_summary }}">
+                                        {{ cc.request_windows.all|length }} horário{% if cc.request_windows.all|length != 1 %}s{% endif %}
+                                    </span>
+                                    <p class="is-size-7 has-text-grey mt-1">{{ cc.get_request_schedule_summary|truncatechars:60 }}</p>
+                                {% else %}
+                                    <span class="tag is-warning is-light">Sem horários (bloqueado)</span>
+                                {% endif %}
+                            </td>
+                            <td class="is-vcentered">
+                                <a href="{% url 'inventory:movement_list' %}?type=EXIT&cost_center={{ cc.pk }}" class="tag is-light" title="Ver saídas deste setor">
+                                    {{ cc.exits_count }}
+                                </a>
+                            </td>
+                            <td class="is-vcentered">
+                                {% if cc.is_active %}
+                                    <span class="tag is-success is-light">Ativo</span>
+                                {% else %}
+                                    <span class="tag is-light">Inativo</span>
+                                {% endif %}
+                            </td>
+                            {% if perms.inventory.change_costcenter or perms.inventory.delete_costcenter %}
+                                <td class="has-text-right is-vcentered">
+                                    <div class="buttons is-right are-small">
+                                        {% if perms.inventory.change_costcenter %}
+                                            <form method="post" action="{% url 'inventory:costcenter_toggle_requests' cc.pk %}" style="display:inline;">
+                                                {% csrf_token %}
+                                                <button type="submit" class="button {% if cc.allow_requests %}is-warning is-light{% else %}is-success is-light{% endif %}" title="{% if cc.allow_requests %}Bloquear pedidos deste setor{% else %}Liberar pedidos deste setor{% endif %}">
+                                                    {% if cc.allow_requests %}Bloquear pedidos{% else %}Liberar pedidos{% endif %}
+                                                </button>
+                                            </form>
+                                            <a href="{% url 'inventory:costcenter_update' cc.pk %}" class="button is-light">
+                                                Editar
+                                            </a>
+                                        {% endif %}
+                                        {% if perms.inventory.delete_costcenter %}
+                                            <a href="{% url 'inventory:costcenter_delete' cc.pk %}" class="button is-danger is-light">
+                                                Excluir
+                                            </a>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            {% endif %}
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% include 'partials/pagination.html' %}
+    {% else %}
+        <div class="has-text-centered py-6">
+            <p class="title is-5 has-text-grey mb-2">Nenhum setor / centro de custo encontrado</p>
+            <p class="is-size-6 has-text-grey-light mb-4">
+                {% if search_query or status_filter %}
+                    Tente ajustar os filtros da busca.
+                {% else %}
+                    Cadastre os setores da organização (ex.: Administrativo, Manutenção, Produção) para destinar saídas de estoque.
+                {% endif %}
+            </p>
+            {% if not search_query and not status_filter and perms.inventory.add_costcenter %}
+                <a href="{% url 'inventory:costcenter_create' %}" class="button is-link is-light">
+                    Cadastrar setor / centro de custo
+                </a>
+            {% endif %}
+        </div>
+    {% endif %}
+</div>
+{% endblock %}
